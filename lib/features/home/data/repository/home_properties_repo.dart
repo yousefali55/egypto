@@ -11,9 +11,14 @@ class HomePropertiesRepo {
 
   Future<SearchPropertiesPage> searchProperties({
     SearchPropertiesFilters filters = const SearchPropertiesFilters(),
+    int pageNumber = 1,
+    int pageSize = 20,
   }) async {
     try {
-      return await _apiService.searchProperties(filters.toQueryParameters());
+      final query = filters.toQueryParameters()
+        ..['pageNumber'] = pageNumber
+        ..['pageSize'] = pageSize;
+      return await _apiService.searchProperties(query);
     } on DioException catch (exception) {
       throw ApiErrorHandler.handle(exception);
     }

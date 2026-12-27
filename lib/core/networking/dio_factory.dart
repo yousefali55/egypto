@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:egypto/core/networking/api_constants.dart';
+import 'package:flutter/foundation.dart';
 import 'package:pretty_dio_logger/pretty_dio_logger.dart';
 
 class DioFactory {
@@ -40,9 +41,13 @@ class DioFactory {
   }
 
   static Dio _createBaseDio() {
+    final baseUrl = ApiConstants.baseUrl;
+    if (kDebugMode) {
+      debugPrint('[API] Effective base URL: $baseUrl');
+    }
     return Dio(
       BaseOptions(
-        baseUrl: ApiConstants.baseUrl,
+        baseUrl: baseUrl,
         connectTimeout: const Duration(seconds: 30),
         receiveTimeout: const Duration(seconds: 30),
         sendTimeout: const Duration(seconds: 30),

@@ -4,15 +4,19 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:egypto/core/networking/auth_intercptors.dart';
+import 'package:egypto/core/networking/api_error_handler.dart';
 import 'package:egypto/core/networking/api_service.dart';
 import 'package:egypto/core/security/refresh_token_service.dart';
 import 'package:egypto/core/security/token_storage.dart';
 import 'package:egypto/core/networking/api_constants.dart';
 import 'package:egypto/features/admin/data/repository/admin_repo.dart';
+import 'package:egypto/features/admin/data/models/admin_api_requests.dart';
+import 'package:egypto/features/admin/presentation/cubit/admin_cubit.dart';
 import 'package:egypto/features/admin/presentation/widgets/admin_document_image.dart';
 import 'package:egypto/features/host_properties/data/models/create_property_request.dart';
 import 'package:egypto/features/host_properties/data/repository/host_properties_repo.dart';
 import 'package:egypto/features/home/data/models/search_properties_filters.dart';
+import 'package:egypto/features/home/data/repository/home_properties_repo.dart';
 import 'package:egypto/features/admin/data/models/admin_pending_page.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -245,6 +249,36 @@ void main() {
     },
   );
 
+  test('property search repository sends the requested page', () async {
+    RequestOptions? captured;
+    final service = _service((options) async {
+      captured = options;
+      return _response({
+        'items': [],
+        'pageNumber': 2,
+        'pageSize': 15,
+        'totalPages': 3,
+        'totalCount': 31,
+        'hasPreviousPage': true,
+        'hasNextPage': true,
+      });
+    });
+
+    await HomePropertiesRepo(service).searchProperties(
+      filters: const SearchPropertiesFilters(city: 'Cairo'),
+      pageNumber: 2,
+      pageSize: 15,
+    );
+
+    expect(captured?.method, 'GET');
+    expect(captured?.path, ApiConstants.searchProperties);
+    expect(captured?.queryParameters, {
+      'city': 'Cairo',
+      'pageNumber': 2,
+      'pageSize': 15,
+    });
+  });
+
   test(
     'Admin routes match the published bodyless endpoint contracts',
     () async {
@@ -263,8 +297,27 @@ void main() {
       await service.getAdminPropertyDetails(propertyId);
       await service.approveAdminProperty(propertyId);
       await service.rejectAdminProperty(propertyId);
+      await service.getAdminPendingPayments();
+      await service.getAdminPaymentReceipt(userId);
+      await service.approveAdminPayment(
+        userId,
+        const ConfirmReceiptRequest(
+          actualAmount: 1250,
+          currency: 'EGP',
+          transactionTimestamp: '2026-11-20T12:30:00Z',
+          externalReference: 'receipt-123',
+        ),
+      );
+      await service.rejectAdminPayment(
+        userId,
+        const RejectReceiptRequest(reason: 'Receipt details are unreadable.'),
+      );
 
       expect(requests.map((request) => request.method), [
+        'GET',
+        'GET',
+        'POST',
+        'POST',
         'GET',
         'GET',
         'POST',
@@ -283,14 +336,24 @@ void main() {
         'admin/properties/$propertyId',
         'admin/properties/$propertyId/approve',
         'admin/properties/$propertyId/reject',
+        'admin/payments/pending',
+        'admin/payments/$userId/receipt',
+        'admin/payments/$userId/approve',
+        'admin/payments/$userId/reject',
       ]);
       expect(requests[0].queryParameters, {'pageNumber': 2, 'pageSize': 20});
       expect(requests[4].queryParameters, {'pageNumber': 2, 'pageSize': 20});
-      for (final request in requests.where(
-        (request) => request.method == 'POST',
-      )) {
+      for (final request
+          in requests.take(8).where((request) => request.method == 'POST')) {
         expect(request.data, isNull);
       }
+      expect(requests[10].data, {
+        'actualAmount': 1250,
+        'currency': 'EGP',
+        'transactionTimestamp': '2026-11-20T12:30:00Z',
+        'externalReference': 'receipt-123',
+      });
+      expect(requests[11].data, {'reason': 'Receipt details are unreadable.'});
     },
   );
 
@@ -312,6 +375,229 @@ void main() {
     expect(page.hasPreviousPage, isTrue);
     expect(page.hasNextPage, isTrue);
     expect(page.items.single['documentUrl'], '/id.jpg');
+  });
+
+  test('Admin payment endpoints carry the stored bearer token', () async {
+    const bookingId = 'c7eaad0d-a4d8-4a2a-a812-46e1ae9b1c67';
+    final storage = TokenStorage(_MemorySecureStorage());
+    await storage.saveToken(
+      accessToken: 'admin-access-token',
+      refreshToken: 'refresh-token',
+    );
+    final baseOptions = BaseOptions(baseUrl: 'https://test.invalid/api/v1/');
+    final refreshDio = Dio(baseOptions)
+      ..httpClientAdapter = _CallbackAdapter((_) async => _response({}));
+    final refreshService = RefreshTokenService(
+      apiService: ApiService(refreshDio),
+      tokenStorage: storage,
+    );
+    final requests = <RequestOptions>[];
+    final dio = Dio(baseOptions)
+      ..httpClientAdapter = _CallbackAdapter((options) async {
+        requests.add(options);
+        return _response({});
+      });
+    dio.interceptors.add(
+      AuthInterceptor(
+        tokenStorage: storage,
+        refreshTokenService: refreshService,
+        dio: dio,
+      ),
+    );
+    final service = ApiService(dio);
+
+    await service.getAdminPendingPayments();
+    await service.getAdminPaymentReceipt(bookingId);
+    await service.approveAdminPayment(
+      bookingId,
+      const ConfirmReceiptRequest(
+        actualAmount: 100,
+        currency: 'EGP',
+        transactionTimestamp: '2026-11-20T12:30:00Z',
+        externalReference: 'receipt-123',
+      ),
+    );
+    await service.rejectAdminPayment(
+      bookingId,
+      const RejectReceiptRequest(reason: 'Invalid receipt.'),
+    );
+
+    expect(
+      requests.map((request) => request.headers['Authorization']),
+      everyElement('Bearer admin-access-token'),
+    );
+    expect(
+      requests
+          .where((request) => request.method == 'POST')
+          .map((request) => request.data),
+      [
+        {
+          'actualAmount': 100,
+          'currency': 'EGP',
+          'transactionTimestamp': '2026-11-20T12:30:00Z',
+          'externalReference': 'receipt-123',
+        },
+        {'reason': 'Invalid receipt.'},
+      ],
+    );
+  });
+
+  test(
+    'pending payments parser preserves nested backend response fields',
+    () async {
+      final service = _service((options) async {
+        if (options.path == 'admin/payments/pending') {
+          return _response({
+            'data': {
+              'items': [
+                {
+                  'bookingId': propertyId,
+                  'guest': {
+                    'name': 'Guest Name',
+                    'email': 'guest@example.test',
+                  },
+                  'property': {'title': 'Cairo Apartment'},
+                  'financialSnapshot': {'grossAmount': 1250.5},
+                  'receiptSubmittedAt': '2026-11-20T12:30:00Z',
+                  'paymentStatus': 'PendingReview',
+                },
+              ],
+            },
+          });
+        }
+        return _response({});
+      });
+
+      final payments = await AdminRepo(service, Dio()).getPendingPayments();
+
+      expect(payments, hasLength(1));
+      expect(payments.single['bookingId'], propertyId);
+      expect((payments.single['guest'] as Map)['email'], 'guest@example.test');
+      expect((payments.single['property'] as Map)['title'], 'Cairo Apartment');
+      expect(
+        (payments.single['financialSnapshot'] as Map)['grossAmount'],
+        1250.5,
+      );
+      expect(payments.single['paymentStatus'], 'PendingReview');
+    },
+  );
+
+  test(
+    'Admin payment receipt returns binary bytes and content type by booking ID',
+    () async {
+      const bookingId = 'c7eaad0d-a4d8-4a2a-a812-46e1ae9b1c67';
+      RequestOptions? captured;
+      final service = _service((options) async {
+        captured = options;
+        return ResponseBody.fromBytes(
+          [0xff, 0xd8, 0xff],
+          200,
+          headers: {
+            Headers.contentTypeHeader: ['image/jpeg'],
+          },
+        );
+      });
+
+      final receipt = await AdminRepo(
+        service,
+        Dio(),
+      ).getPaymentReceipt(bookingId);
+
+      expect(captured?.method, 'GET');
+      expect(captured?.path, 'admin/payments/$bookingId/receipt');
+      expect(receipt['receiptAvailable'], isTrue);
+      expect(receipt['receiptBytes'], orderedEquals([0xff, 0xd8, 0xff]));
+      expect(receipt['contentType'], 'image/jpeg');
+    },
+  );
+
+  test(
+    'payment decisions remove the item and reload the pending endpoint',
+    () async {
+      const bookingId = 'c7eaad0d-a4d8-4a2a-a812-46e1ae9b1c67';
+      final requests = <RequestOptions>[];
+      var pendingRequests = 0;
+      final service = _service((options) async {
+        requests.add(options);
+        if (options.path == 'admin/payments/pending') {
+          pendingRequests++;
+          return _response({
+            'items': pendingRequests.isOdd
+                ? [
+                    {'bookingId': bookingId, 'paymentStatus': 'PendingReview'},
+                  ]
+                : <Map<String, dynamic>>[],
+          });
+        }
+        return _response({});
+      });
+      final cubit = AdminCubit(AdminRepo(service, Dio()));
+      addTearDown(cubit.close);
+
+      await cubit.loadPendingPayments();
+      expect(cubit.state.payments, hasLength(1));
+      expect(
+        await cubit.approvePayment(
+          bookingId,
+          const ConfirmReceiptRequest(
+            actualAmount: 10,
+            currency: 'EGP',
+            transactionTimestamp: '2026-11-20T12:30:00Z',
+            externalReference: 'receipt-123',
+          ),
+        ),
+        isTrue,
+      );
+      expect(cubit.state.payments, isEmpty);
+      expect(pendingRequests, 2);
+
+      await cubit.loadPendingPayments();
+      expect(cubit.state.payments, hasLength(1));
+      expect(
+        await cubit.rejectPayment(
+          bookingId,
+          const RejectReceiptRequest(reason: 'Duplicate receipt.'),
+        ),
+        isTrue,
+      );
+      expect(cubit.state.payments, isEmpty);
+      expect(pendingRequests, 4);
+      expect(
+        requests
+            .where((request) => request.method == 'POST')
+            .map((request) => request.path),
+        [
+          'admin/payments/$bookingId/approve',
+          'admin/payments/$bookingId/reject',
+        ],
+      );
+    },
+  );
+
+  test('Admin payment HTTP errors retain decision-specific categories', () {
+    const expected = {
+      400: AppErrorType.validation,
+      401: AppErrorType.unauthorized,
+      403: AppErrorType.forbidden,
+      404: AppErrorType.notFound,
+      409: AppErrorType.conflict,
+      500: AppErrorType.server,
+      503: AppErrorType.server,
+    };
+
+    for (final entry in expected.entries) {
+      final request = RequestOptions(path: 'admin/payments/example/approve');
+      final error = DioException(
+        requestOptions: request,
+        type: DioExceptionType.badResponse,
+        response: Response(requestOptions: request, statusCode: entry.key),
+      );
+      expect(
+        ApiErrorHandler.handle(error).errorType,
+        entry.value,
+        reason: 'HTTP ${entry.key}',
+      );
+    }
   });
 
   test('identity detail response maps all nested document URLs', () async {

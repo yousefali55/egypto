@@ -1,5 +1,8 @@
 import 'package:egypto/core/di/dependency_injection.dart';
+import 'package:egypto/core/networking/api_error_localizer.dart';
+import 'package:egypto/core/networking/api_error_handler.dart';
 import 'package:egypto/core/theming/app_colors.dart';
+import 'package:egypto/core/widgets/egypto_loading.dart';
 import 'package:egypto/features/auth/login/persentation/cubit/login_cubit.dart';
 import 'package:egypto/features/auth/login/persentation/login_screen.dart';
 import 'package:egypto/features/auth/register/persentation/cubit/register_cubit.dart';
@@ -7,8 +10,10 @@ import 'package:egypto/features/auth/register/persentation/register_screen.dart'
 import 'package:egypto/features/auth/widgets/login_or_register_button.dart';
 import 'package:egypto/features/my_account/data/models/user_profile_model.dart';
 import 'package:egypto/features/my_account/presentation/cubit/my_account_cubit.dart';
+import 'package:egypto/features/my_account/presentation/cubit/change_password_cubit.dart';
 import 'package:egypto/features/my_account/presentation/phone_number/edit_phone_cubit.dart';
 import 'package:egypto/features/my_account/screens/edit_phone_number_screen.dart';
+import 'package:egypto/features/my_account/screens/change_password_screen.dart';
 import 'package:egypto/features/my_account/presentation/identity_verification/identity_verification_cubit.dart';
 import 'package:egypto/features/my_account/screens/identity_verification_screen.dart';
 import 'package:egypto/features/host_properties/screens/host_properties_screen.dart';
@@ -52,8 +57,13 @@ class _MyAccountScreenState extends State<MyAccountScreen> {
   @override
   void didUpdateWidget(covariant MyAccountScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!oldWidget.isActive && widget.isActive && !_hasLoaded) {
-      _loadProfile();
+    if (!oldWidget.isActive && widget.isActive) {
+      if (!_hasLoaded || _cubit.state is MyAccountUnauthenticated) {
+        _hasLoaded = true;
+        _cubit.loadProfile(
+          forceSessionRestore: _cubit.state is MyAccountUnauthenticated,
+        );
+      }
     }
   }
 
@@ -98,6 +108,9 @@ class _MyAccountScreenState extends State<MyAccountScreen> {
                     adminMode: widget.adminMode,
                     onLogout: _confirmLogout,
                     onEditPhone: () => _editPhoneNumber(profile.phone),
+                    onEditInstapayIdentifier: () =>
+                        _editInstapayIdentifier(profile.instapayIdentifier),
+                    onChangePassword: () => _openChangePassword(),
                     onIdentityVerification: () => _openIdentityVerification(
                       profile.identityVerificationStatus,
                     ),
@@ -105,10 +118,12 @@ class _MyAccountScreenState extends State<MyAccountScreen> {
                     onHostProperties: _openHostProperties,
                     onBecomeHost: _confirmBecomeHost,
                   ),
-                  MyAccountFailure(:final message) => _AccountErrorView(
-                    message: message,
-                    onRetry: _loadProfile,
-                  ),
+                  MyAccountFailure(:final message, :final exception) =>
+                    _AccountErrorView(
+                      message: message,
+                      exception: exception,
+                      onRetry: _loadProfile,
+                    ),
                   MyAccountInitial() => const _AccountLoadingView(),
                 },
               ),
@@ -164,6 +179,66 @@ class _MyAccountScreenState extends State<MyAccountScreen> {
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(SnackBar(content: Text(S.of(context).phoneUpdateSuccess)));
+  }
+
+  Future<void> _editInstapayIdentifier(String? currentIdentifier) async {
+    final controller = TextEditingController(text: currentIdentifier ?? '');
+    final identifier = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(S.of(dialogContext).updateInstapayIdentifier),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          textDirection: TextDirection.ltr,
+          decoration: InputDecoration(
+            labelText: S.of(dialogContext).instapayIdentifierLabel,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(S.of(dialogContext).cancel),
+          ),
+          FilledButton(
+            onPressed: () =>
+                Navigator.pop(dialogContext, controller.text.trim()),
+            child: Text(S.of(dialogContext).save),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (!mounted || identifier == null) return;
+    try {
+      await _cubit.updateInstapayIdentifier(identifier);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(S.of(context).instapayIdentifierSaved)),
+      );
+    } on Object {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(S.of(context).profileRefreshError)),
+      );
+    }
+  }
+
+  Future<void> _openChangePassword() async {
+    final changed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => BlocProvider(
+          create: (_) => getIt<ChangePasswordCubit>(),
+          child: const ChangePasswordScreen(),
+        ),
+      ),
+    );
+    if (!mounted || changed != true) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text(S.of(context).changePasswordSuccess)),
+      );
   }
 
   Future<void> _openIdentityVerification(String? currentStatus) async {
@@ -362,6 +437,8 @@ class _AuthenticatedAccountView extends StatelessWidget {
     required this.adminMode,
     required this.onLogout,
     required this.onEditPhone,
+    required this.onEditInstapayIdentifier,
+    required this.onChangePassword,
     required this.onIdentityVerification,
     required this.onRefresh,
     required this.onHostProperties,
@@ -372,6 +449,8 @@ class _AuthenticatedAccountView extends StatelessWidget {
   final bool adminMode;
   final VoidCallback onLogout;
   final VoidCallback onEditPhone;
+  final VoidCallback onEditInstapayIdentifier;
+  final VoidCallback onChangePassword;
   final VoidCallback onIdentityVerification;
   final Future<void> Function() onRefresh;
   final VoidCallback onHostProperties;
@@ -391,10 +470,8 @@ class _AuthenticatedAccountView extends StatelessWidget {
       profile.identityVerificationStatus,
     );
 
-    return RefreshIndicator(
+    return EgyptoRefreshIndicator(
       onRefresh: onRefresh,
-      color: Theme.of(context).colorScheme.primary,
-      backgroundColor: Theme.of(context).colorScheme.surface,
       semanticsLabel: S.of(context).refreshProfile,
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -542,6 +619,24 @@ class _AuthenticatedAccountView extends StatelessWidget {
                     ),
                   ),
                   _accountDivider(context),
+                  if (profile.isHost && !adminMode) ...[
+                    _AccountInfoTile(
+                      icon: Icons.account_balance_wallet_outlined,
+                      label: S.of(context).instapayIdentifierLabel,
+                      value:
+                          profile.instapayIdentifier?.trim().isNotEmpty == true
+                          ? profile.instapayIdentifier!.trim()
+                          : S.of(context).notAvailable,
+                      valueDirection: TextDirection.ltr,
+                      onTap: onEditInstapayIdentifier,
+                      trailing: Icon(
+                        Icons.edit_outlined,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        size: 18.sp,
+                      ),
+                    ),
+                    _accountDivider(context),
+                  ],
                   _AccountInfoTile(
                     icon: Icons.badge_outlined,
                     label: S.of(context).accountType,
@@ -563,6 +658,14 @@ class _AuthenticatedAccountView extends StatelessWidget {
               ),
             ),
             SizedBox(height: 24.h),
+            if (!adminMode) ...[
+              _AccountActionTile(
+                icon: Icons.lock_outline_rounded,
+                label: S.of(context).changePassword,
+                onTap: onChangePassword,
+              ),
+              SizedBox(height: 12.h),
+            ],
             if (!adminMode && profile.isHost) ...[
               _AccountActionTile(
                 icon: Icons.event_note_outlined,
@@ -617,9 +720,14 @@ class _AuthenticatedAccountView extends StatelessWidget {
 }
 
 class _AccountErrorView extends StatelessWidget {
-  const _AccountErrorView({required this.message, required this.onRetry});
+  const _AccountErrorView({
+    required this.message,
+    required this.onRetry,
+    this.exception,
+  });
 
   final String message;
+  final AppException? exception;
   final VoidCallback onRetry;
 
   @override
@@ -637,7 +745,7 @@ class _AccountErrorView extends StatelessWidget {
             ),
             SizedBox(height: 16.h),
             Text(
-              message,
+              exception?.localizedMessage(context) ?? message,
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -663,22 +771,7 @@ class _AccountLoadingView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const CircularProgressIndicator(color: _accountBlue),
-          SizedBox(height: 14.h),
-          Text(
-            S.of(context).loadingAccount,
-            style: TextStyle(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-              fontSize: 14.sp,
-            ),
-          ),
-        ],
-      ),
-    );
+    return const EgyptoLoadingScreen();
   }
 }
 
@@ -779,10 +872,7 @@ class _AccountActionTile extends StatelessWidget {
                 SizedBox(
                   width: 21.sp,
                   height: 21.sp,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: color,
-                  ),
+                  child: const EgyptoLoadingIndicator(size: 5, spacing: 1),
                 )
               else
                 Icon(icon, color: color, size: 21.sp),

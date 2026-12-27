@@ -1,10 +1,18 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
 class PrefsHelper {
+  static const _onboardingCompletedKey = 'onboardingCompleted';
   static late SharedPreferences _prefs;
-  static init() async {
+
+  static Future<void> init() async {
     _prefs = await SharedPreferences.getInstance();
   }
+
+  static bool hasCompletedOnboarding() =>
+      _prefs.getBool(_onboardingCompletedKey) ?? false;
+
+  static Future<bool> setOnboardingCompleted() =>
+      _prefs.setBool(_onboardingCompletedKey, true);
 
   static Future<void> setToken(String token) async {
     await _prefs.setString('token', token);

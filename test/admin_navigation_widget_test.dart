@@ -7,6 +7,7 @@ import 'package:egypto/core/security/refresh_token_service.dart';
 import 'package:egypto/core/security/token_storage.dart';
 import 'package:egypto/core/theming/app_theme.dart';
 import 'package:egypto/features/admin/data/models/admin_pending_page.dart';
+import 'package:egypto/features/admin/data/models/admin_booking.dart';
 import 'package:egypto/features/admin/data/repository/admin_repo.dart';
 import 'package:egypto/features/admin/presentation/cubit/admin_cubit.dart';
 import 'package:egypto/features/home/data/models/search_properties_page.dart';
@@ -29,7 +30,7 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   tearDown(() async => getIt.reset());
 
-  testWidgets('admin profile opens only the four Admin destinations', (
+  testWidgets('admin profile opens only the Admin destinations', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(428, 875);
@@ -53,6 +54,8 @@ void main() {
     for (final destination in [
       'Identity',
       'Pending Properties',
+      'Payments',
+      'Bookings',
       'Add property',
       'Profile',
     ]) {
@@ -183,6 +186,8 @@ class _HomeRepo extends HomePropertiesRepo {
   @override
   Future<SearchPropertiesPage> searchProperties({
     SearchPropertiesFilters filters = const SearchPropertiesFilters(),
+    int pageNumber = 1,
+    int pageSize = 20,
   }) async => const SearchPropertiesPage(
     items: [],
     pageNumber: 1,
@@ -207,6 +212,20 @@ class _AdminRepo extends AdminRepo {
     required int pageNumber,
     required int pageSize,
   }) async => _emptyPage;
+
+  @override
+  Future<AdminBookingPage> getAdminBookings({
+    required int pageNumber,
+    required int pageSize,
+  }) async => const AdminBookingPage(
+    items: [],
+    pageNumber: 1,
+    pageSize: 20,
+    totalPages: 0,
+    totalCount: 0,
+    hasPreviousPage: false,
+    hasNextPage: false,
+  );
 }
 
 class _HostPropertiesRepo extends HostPropertiesRepo {

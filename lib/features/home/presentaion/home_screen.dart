@@ -1,6 +1,7 @@
 import 'package:egypto/core/di/dependency_injection.dart';
 import 'package:egypto/core/networking/api_constants.dart';
 import 'package:egypto/core/theming/app_colors.dart';
+import 'package:egypto/core/widgets/egypto_loading.dart';
 import 'package:egypto/features/home/data/models/search_properties_filters.dart';
 import 'package:egypto/features/home/data/models/search_properties_page.dart';
 import 'package:egypto/features/home/presentation/cubit/home_properties_cubit.dart';
@@ -97,8 +98,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider.value(
-      value: _propertiesCubit,
+    return MultiBlocProvider(
+      providers: [BlocProvider.value(value: _propertiesCubit)],
       child: BlocBuilder<HomePropertiesCubit, HomePropertiesState>(
         builder: (context, state) {
           final theme = Theme.of(context);
@@ -113,8 +114,6 @@ class _HomeScreenState extends State<HomeScreen> {
                       padding: EdgeInsets.fromLTRB(20.w, 18.h, 20.w, 0),
                       child: _LocationHeader(
                         onMapTap: () => _showComingSoon(S.of(context).map),
-                        onNotificationsTap: () =>
-                            _showComingSoon(S.of(context).notifications),
                       ),
                     ),
                     Padding(
@@ -142,7 +141,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     Expanded(
                       child: switch (state) {
                         HomePropertiesLoading() => const Center(
-                          child: CircularProgressIndicator(),
+                          child: EgyptoLoadingIndicator(size: 20),
                         ),
                         HomePropertiesFailure() => Center(
                           child: Column(
@@ -162,10 +161,18 @@ class _HomeScreenState extends State<HomeScreen> {
                             ],
                           ),
                         ),
-                        HomePropertiesLoaded(:final page) => _buildPropertyList(
-                          context,
-                          _visibleProperties(page.items),
-                        ),
+                        HomePropertiesLoaded(
+                          :final page,
+                          :final isLoadingMore,
+                          :final loadMoreFailed,
+                        ) =>
+                          _buildPropertyList(
+                            context,
+                            page,
+                            _visibleProperties(page.items),
+                            isLoadingMore,
+                            loadMoreFailed,
+                          ),
                       },
                     ),
                   ],
@@ -180,7 +187,10 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildPropertyList(
     BuildContext context,
+    SearchPropertiesPage page,
     List<SearchProperty> properties,
+    bool isLoadingMore,
+    bool loadMoreFailed,
   ) {
     if (properties.isEmpty) {
       return Center(
@@ -198,23 +208,29 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
               SizedBox(height: 12.h),
-              OutlinedButton.icon(
-                onPressed: () => _clearSearchAndFilters(context),
-                icon: const Icon(Icons.restart_alt_rounded),
-                label: Text(S.of(context).clearFilters),
-              ),
+              if (page.hasNextPage)
+                _loadMoreButton(context, isLoadingMore, loadMoreFailed)
+              else
+                OutlinedButton.icon(
+                  onPressed: () => _clearSearchAndFilters(context),
+                  icon: const Icon(Icons.restart_alt_rounded),
+                  label: Text(S.of(context).clearFilters),
+                ),
             ],
           ),
         ),
       );
     }
-    return RefreshIndicator(
+    return EgyptoRefreshIndicator(
       onRefresh: () => context.read<HomePropertiesCubit>().load(),
       child: ListView.separated(
         padding: EdgeInsets.fromLTRB(20.w, 0, 20.w, 120.h),
-        itemCount: properties.length,
+        itemCount: properties.length + (page.hasNextPage ? 1 : 0),
         separatorBuilder: (_, _) => SizedBox(height: 18.h),
         itemBuilder: (context, index) {
+          if (index == properties.length) {
+            return _loadMoreButton(context, isLoadingMore, loadMoreFailed);
+          }
           final property = properties[index];
           final isFavorite = _favoriteIds.contains(property.id);
           return _PropertyCard(
@@ -245,16 +261,47 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
   }
+
+  Widget _loadMoreButton(
+    BuildContext context,
+    bool isLoadingMore,
+    bool loadMoreFailed,
+  ) {
+    final strings = S.of(context);
+    if (isLoadingMore) {
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.all(16),
+          child: CircularProgressIndicator(),
+        ),
+      );
+    }
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (loadMoreFailed)
+            Padding(
+              padding: EdgeInsets.only(bottom: 8.h),
+              child: Text(
+                strings.propertiesLoadError,
+                textAlign: TextAlign.center,
+              ),
+            ),
+          OutlinedButton(
+            onPressed: () => context.read<HomePropertiesCubit>().loadNextPage(),
+            child: Text(loadMoreFailed ? strings.retry : strings.loadMore),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _LocationHeader extends StatelessWidget {
-  const _LocationHeader({
-    required this.onMapTap,
-    required this.onNotificationsTap,
-  });
+  const _LocationHeader({required this.onMapTap});
 
   final VoidCallback onMapTap;
-  final VoidCallback onNotificationsTap;
 
   @override
   Widget build(BuildContext context) {
@@ -306,12 +353,6 @@ class _LocationHeader extends StatelessWidget {
           icon: Icons.map_outlined,
           label: S.of(context).map,
           onPressed: onMapTap,
-        ),
-        SizedBox(width: 10.w),
-        _HeaderAction(
-          icon: Icons.notifications_none_rounded,
-          label: S.of(context).notifications,
-          onPressed: onNotificationsTap,
         ),
       ],
     );
@@ -403,9 +444,9 @@ class _PropertyCard extends StatelessWidget {
                             child: SizedBox(
                               width: 28.w,
                               height: 28.w,
-                              child: CircularProgressIndicator(
-                                color: _homeBrand,
-                                strokeWidth: 2,
+                              child: const EgyptoLoadingIndicator(
+                                size: 7,
+                                spacing: 3,
                               ),
                             ),
                           );

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:egypto/core/di/dependency_injection.dart';
 import 'package:egypto/core/theming/app_colors.dart';
+import 'package:egypto/core/widgets/egypto_loading.dart';
 import 'package:egypto/features/host_properties/data/models/create_property_request.dart';
 import 'package:egypto/features/host_properties/presentation/cubit/property_creation_cubit.dart';
 import 'package:egypto/features/my_account/data/models/user_profile_model.dart';
@@ -233,7 +234,9 @@ class _AddPropertyFormState extends State<_AddPropertyForm> {
                 ),
                 SizedBox(height: 8.h),
                 if (state.stage == PropertyCreationStage.loadingAmenities)
-                  const LinearProgressIndicator(),
+                  const Center(
+                    child: EgyptoLoadingIndicator(size: 10, spacing: 5),
+                  ),
                 if (state.failedAt == PropertyCreationStage.loadingAmenities)
                   Row(
                     children: [
@@ -313,7 +316,11 @@ class _AddPropertyFormState extends State<_AddPropertyForm> {
                           ),
                         ),
                         child: _pickingImages
-                            ? const CircularProgressIndicator()
+                            ? EgyptoLoadingIndicator(
+                                size: 7,
+                                spacing: 3,
+                                color: theme.colorScheme.onPrimary,
+                              )
                             : const Icon(Icons.add_photo_alternate_outlined),
                       ),
                     ),
@@ -328,7 +335,9 @@ class _AddPropertyFormState extends State<_AddPropertyForm> {
                 ],
                 if (state.stage == PropertyCreationStage.uploading) ...[
                   SizedBox(height: 12.h),
-                  LinearProgressIndicator(value: state.uploadProgress),
+                  const Center(
+                    child: EgyptoLoadingIndicator(size: 10, spacing: 5),
+                  ),
                 ],
                 if (state.stage == PropertyCreationStage.succeeded) ...[
                   SizedBox(height: 14.h),
@@ -363,18 +372,16 @@ class _AddPropertyFormState extends State<_AddPropertyForm> {
                         ? null
                         : () => _submit(state),
                     icon: busy
-                        ? SizedBox(
-                            width: 18.w,
-                            height: 18.w,
-                            child: const CircularProgressIndicator(
-                              strokeWidth: 2,
-                            ),
+                        ? EgyptoLoadingIndicator(
+                            size: 7,
+                            spacing: 3,
+                            color: theme.colorScheme.onPrimary,
                           )
                         : const Icon(Icons.publish_rounded),
                     label: Text(
                       state.stage == PropertyCreationStage.failed
                           ? strings.retry
-                          : _stageLabel(strings, state),
+                          : strings.submitProperty,
                     ),
                   ),
                 SizedBox(height: 60.h),
@@ -499,15 +506,6 @@ bool _isWorking(BuildContext context) {
       stage == PropertyCreationStage.uploading ||
       stage == PropertyCreationStage.submitting;
 }
-
-String _stageLabel(S strings, PropertyCreationState state) =>
-    switch (state.stage) {
-      PropertyCreationStage.creating => strings.propertyCreating,
-      PropertyCreationStage.uploading =>
-        '${strings.propertyUploading} ${(state.uploadProgress * 100).round()}%',
-      PropertyCreationStage.submitting => strings.propertySubmitting,
-      _ => strings.submitProperty,
-    };
 
 String _localizedFailure(S strings, PropertyCreationState state) {
   if (state.failedAt == PropertyCreationStage.loadingAmenities) {

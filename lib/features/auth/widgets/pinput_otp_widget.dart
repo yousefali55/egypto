@@ -1,4 +1,3 @@
-import 'package:egypto/core/theming/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -10,6 +9,7 @@ class PinputOtpWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     return Pinput(
       controller: controller,
       keyboardType: TextInputType.number,
@@ -21,7 +21,7 @@ class PinputOtpWidget extends StatelessWidget {
           fontWeight: FontWeight.w500,
         ),
         decoration: BoxDecoration(
-          border: Border.all(color: Colors.grey),
+          border: Border.all(color: colorScheme.outline),
           borderRadius: BorderRadius.circular(8),
         ),
       ),
@@ -33,7 +33,7 @@ class PinputOtpWidget extends StatelessWidget {
           fontWeight: FontWeight.w500,
         ),
         decoration: BoxDecoration(
-          border: Border.all(width: 2, color: AppColors.darkGreen),
+          border: Border.all(width: 2, color: colorScheme.primary),
           borderRadius: BorderRadius.circular(8),
         ),
       ),

@@ -16,6 +16,137 @@ class CreateBookingRequest {
   };
 }
 
+class CreateBookingResponse {
+  const CreateBookingResponse({
+    required this.bookingId,
+    required this.propertyId,
+    required this.checkInDate,
+    required this.checkOutDate,
+    required this.status,
+    required this.hostDecisionDeadline,
+    this.paymentWindowExpiresAt,
+  });
+
+  final String bookingId;
+  final String propertyId;
+  final DateTime? checkInDate;
+  final DateTime? checkOutDate;
+  final String status;
+  final DateTime? hostDecisionDeadline;
+  final DateTime? paymentWindowExpiresAt;
+
+  factory CreateBookingResponse.fromJson(Map<String, dynamic> json) =>
+      CreateBookingResponse(
+        bookingId: _asString(json['bookingId']),
+        propertyId: _asString(json['propertyId']),
+        checkInDate: _asDate(json['checkInDate']),
+        checkOutDate: _asDate(json['checkOutDate']),
+        status: _asString(json['status']),
+        hostDecisionDeadline: _asDateTime(json['hostDecisionDeadline']),
+        paymentWindowExpiresAt: _asDateTime(
+          json['paymentWindowExpiresAt'] ?? json['expiresAt'],
+        ),
+      );
+}
+
+class PropertyAvailability {
+  const PropertyAvailability({
+    required this.propertyId,
+    required this.month,
+    required this.year,
+    required this.unavailableDates,
+    this.confirmedDates = const {},
+  });
+
+  final String propertyId;
+  final int month;
+  final int year;
+  final Set<DateTime> unavailableDates;
+  final Set<DateTime> confirmedDates;
+
+  factory PropertyAvailability.fromJson(Map<String, dynamic> json) {
+    if (!json.containsKey('propertyId') ||
+        json['propertyId'] is! String ||
+        (json['propertyId'] as String).trim().isEmpty) {
+      throw const FormatException(
+        'Property availability response is missing propertyId.',
+      );
+    }
+
+    final month = json['month'];
+    final year = json['year'];
+    if (month is! int || month < 1 || month > 12) {
+      throw const FormatException(
+        'Property availability response has an invalid month.',
+      );
+    }
+    if (year is! int || year < 1) {
+      throw const FormatException(
+        'Property availability response has an invalid year.',
+      );
+    }
+
+    if (!json.containsKey('unavailableDates')) {
+      throw const FormatException(
+        'Property availability response is missing unavailableDates.',
+      );
+    }
+    final rawDates = json['unavailableDates'];
+    if (rawDates is! List) {
+      throw const FormatException(
+        'Property availability unavailableDates must be a list.',
+      );
+    }
+
+    final dates = <DateTime>{};
+    for (final value in rawDates) {
+      if (value is! String) {
+        throw const FormatException(
+          'Property availability unavailableDates contains an invalid date.',
+        );
+      }
+      final date = DateTime.tryParse(value);
+      if (date == null) {
+        throw const FormatException(
+          'Property availability unavailableDates contains an invalid date.',
+        );
+      }
+      dates.add(DateTime(date.year, date.month, date.day));
+    }
+
+    final confirmedDates = <DateTime>{};
+    if (json.containsKey('confirmedDates')) {
+      final rawConfirmed = json['confirmedDates'];
+      if (rawConfirmed is! List) {
+        throw const FormatException(
+          'Property availability confirmedDates must be a list.',
+        );
+      }
+      for (final value in rawConfirmed) {
+        if (value is! String) {
+          throw const FormatException(
+            'Property availability confirmedDates contains an invalid date.',
+          );
+        }
+        final date = DateTime.tryParse(value);
+        if (date == null) {
+          throw const FormatException(
+            'Property availability confirmedDates contains an invalid date.',
+          );
+        }
+        confirmedDates.add(DateTime(date.year, date.month, date.day));
+      }
+    }
+    return PropertyAvailability(
+      propertyId: (json['propertyId'] as String).trim(),
+      month: month,
+      year: year,
+      unavailableDates: dates,
+      confirmedDates: confirmedDates,
+    );
+  }
+}
+
 class BookingFinancialSnapshot {
   const BookingFinancialSnapshot({
     this.nightlyPrice,
@@ -59,9 +190,12 @@ class BookingDetails {
     this.decidedAt,
     this.paymentReceiptSubmitted,
     this.paymentReceiptStatus,
+    this.rejectionReason,
     this.paymentRejectionReason,
+    this.receiptAttempts,
     this.paymentReceiptUrl,
     this.resubmissionAllowed,
+    this.instapayLink,
   });
 
   final String id;
@@ -78,9 +212,12 @@ class BookingDetails {
   final DateTime? decidedAt;
   final bool? paymentReceiptSubmitted;
   final String? paymentReceiptStatus;
+  final String? rejectionReason;
   final String? paymentRejectionReason;
+  final int? receiptAttempts;
   final String? paymentReceiptUrl;
   final bool? resubmissionAllowed;
+  final String? instapayLink;
 
   factory BookingDetails.fromJson(Map<String, dynamic> json) {
     final property = _asMap(json['property']);
@@ -92,7 +229,9 @@ class BookingDetails {
       propertyTitle: _asString(json['propertyTitle']).isNotEmpty
           ? _asString(json['propertyTitle'])
           : _asString(property['title']),
-      propertyAddress: _nullableString(property['address']),
+      propertyAddress:
+          _nullableString(property['address']) ??
+          _nullableString(json['propertyAddress']),
       checkInDate: _asDate(json['checkInDate']),
       checkOutDate: _asDate(json['checkOutDate']),
       status: _nullableString(json['status']),
@@ -104,25 +243,57 @@ class BookingDetails {
       ),
       paymentStatus: _nullableString(json['paymentStatus']),
       createdAt: _asDateTime(json['createdAt']),
-      expiresAt: _asDateTime(json['expiresAt']),
+      expiresAt:
+          _asDateTime(json['expiresAt']) ??
+          _asDateTime(json['paymentWindowExpiresAt']),
       decidedAt: _asDateTime(json['decidedAt']),
       paymentReceiptSubmitted:
           _asBool(json['paymentReceiptSubmitted']) ??
           _asBool(json['receiptSubmitted']),
       paymentReceiptStatus: _nullableString(
-        json['paymentReceiptStatus'] ?? json['receiptStatus'],
+        json['collectionStatus'] ??
+            json['paymentReceiptStatus'] ??
+            json['receiptStatus'] ??
+            json['paymentStatus'],
       ),
+      rejectionReason: _nullableString(json['rejectionReason']),
       paymentRejectionReason: _nullableString(
-        json['paymentRejectionReason'] ??
-            json['rejectionReason'] ??
-            json['receiptRejectionReason'],
+        json['paymentRejectionReason'] ?? json['receiptRejectionReason'],
       ),
+      receiptAttempts: _asInt(json['receiptAttempts']),
       paymentReceiptUrl: _nullableString(
         json['paymentReceiptUrl'] ?? json['receiptUrl'],
       ),
       resubmissionAllowed:
           _asBool(json['paymentResubmissionAllowed']) ??
           _asBool(json['resubmissionAllowed']),
+      instapayLink: _nullableString(json['instapayLink']),
+    );
+  }
+
+  BookingDetails withFallbackPaymentWindowExpiry(DateTime? expiry) {
+    if (expiresAt != null || expiry == null) return this;
+    return BookingDetails(
+      id: id,
+      propertyId: propertyId,
+      propertyTitle: propertyTitle,
+      propertyAddress: propertyAddress,
+      checkInDate: checkInDate,
+      checkOutDate: checkOutDate,
+      status: status,
+      financialSnapshot: financialSnapshot,
+      paymentStatus: paymentStatus,
+      createdAt: createdAt,
+      expiresAt: expiry,
+      decidedAt: decidedAt,
+      paymentReceiptSubmitted: paymentReceiptSubmitted,
+      paymentReceiptStatus: paymentReceiptStatus,
+      rejectionReason: rejectionReason,
+      paymentRejectionReason: paymentRejectionReason,
+      receiptAttempts: receiptAttempts,
+      paymentReceiptUrl: paymentReceiptUrl,
+      resubmissionAllowed: resubmissionAllowed,
+      instapayLink: instapayLink,
     );
   }
 }
@@ -179,7 +350,7 @@ class HostBookingRequest {
     this.checkOutDate,
     this.grossAmount,
     this.createdAt,
-    this.hoursRemaining,
+    this.numberOfNights,
     this.status,
     this.paymentStatus,
   });
@@ -191,23 +362,26 @@ class HostBookingRequest {
   final DateTime? checkOutDate;
   final double? grossAmount;
   final DateTime? createdAt;
-  final double? hoursRemaining;
+  final int? numberOfNights;
   final String? status;
   final String? paymentStatus;
 
-  factory HostBookingRequest.fromJson(Map<String, dynamic> json) =>
-      HostBookingRequest(
-        id: _asString(json['id']),
-        guestName: _asString(json['guestName']),
-        propertyTitle: _asString(json['propertyTitle']),
-        checkInDate: _asDate(json['checkInDate']),
-        checkOutDate: _asDate(json['checkOutDate']),
-        grossAmount: _asDouble(json['grossAmount']),
-        createdAt: _asDateTime(json['createdAt']),
-        hoursRemaining: _asDouble(json['hoursRemaining']),
-        status: _nullableString(json['status']),
-        paymentStatus: _nullableString(json['paymentStatus']),
-      );
+  factory HostBookingRequest.fromJson(Map<String, dynamic> json) {
+    final snapshot = _asMap(json['financialSnapshot']);
+    return HostBookingRequest(
+      id: _asString(json['id']),
+      guestName: _asString(json['guestName']),
+      propertyTitle: _asString(json['propertyTitle']),
+      checkInDate: _asDate(json['checkInDate']),
+      checkOutDate: _asDate(json['checkOutDate']),
+      grossAmount:
+          _asDouble(json['grossAmount']) ?? _asDouble(snapshot['grossAmount']),
+      createdAt: _asDateTime(json['createdAt']),
+      numberOfNights: _asInt(snapshot['numberOfNights']),
+      status: _nullableString(json['status']),
+      paymentStatus: _nullableString(json['paymentStatus']),
+    );
+  }
 }
 
 class HostBookingPage {
@@ -286,6 +460,8 @@ class BookingDecisionResponse {
   }
 }
 
+enum AvailabilityRangeResult { available, unavailable, unknown }
+
 class BookingApiException implements Exception {
   const BookingApiException({this.code, this.statusCode, this.cause});
 
@@ -327,4 +503,39 @@ String dateOnly(DateTime value) {
   final month = value.month.toString().padLeft(2, '0');
   final day = value.day.toString().padLeft(2, '0');
   return '$year-$month-$day';
+}
+
+bool isPaymentReceiptUploadEligible(BookingDetails booking, {DateTime? now}) {
+  if (booking.status?.trim().toLowerCase() != 'awaitingpayment' ||
+      booking.resubmissionAllowed == false ||
+      (booking.receiptAttempts != null && booking.receiptAttempts! >= 2) ||
+      isPaymentReceiptAwaitingReview(booking) ||
+      isPaymentWindowExpired(booking, now: now)) {
+    return false;
+  }
+  return true;
+}
+
+bool isPaymentReceiptAwaitingReview(BookingDetails booking) {
+  if (booking.status?.trim().toLowerCase() == 'pendingpaymentreview') {
+    return true;
+  }
+  final receiptStatus = booking.paymentReceiptStatus?.trim().toLowerCase();
+  if (receiptStatus == 'pendingreview' ||
+      receiptStatus == 'pendingpaymentreview') {
+    return true;
+  }
+  return booking.paymentReceiptSubmitted == true &&
+      receiptStatus != 'rejected' &&
+      booking.paymentRejectionReason?.trim().isNotEmpty != true &&
+      booking.resubmissionAllowed != true;
+}
+
+bool isPaymentWindowExpired(BookingDetails booking, {DateTime? now}) {
+  final status = booking.status?.trim().toLowerCase();
+  if (status == 'expired') return true;
+  final expiresAt = booking.expiresAt;
+  return status == 'awaitingpayment' &&
+      expiresAt != null &&
+      !(now ?? DateTime.now()).isBefore(expiresAt);
 }

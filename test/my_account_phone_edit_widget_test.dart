@@ -166,7 +166,10 @@ void main() {
     'refresh indicator fetches the profile and updates the displayed data',
     (tester) async {
       await tester.pumpWidget(_testApp(const MyAccountScreen()));
-      await tester.pumpAndSettle();
+      await _pumpUntil(
+        tester,
+        () => find.text('Abdo Zikel').evaluate().isNotEmpty,
+      );
       expect(profileRequests, 1);
       expect(find.text('Abdo Zikel'), findsWidgets);
       final profileScrollView = tester.widget<SingleChildScrollView>(
@@ -177,11 +180,11 @@ void main() {
       );
       expect(profileScrollView.physics, isA<AlwaysScrollableScrollPhysics>());
 
-      final refresh = tester
-          .state<RefreshIndicatorState>(find.byType(RefreshIndicator))
-          .show();
-      await tester.pumpAndSettle();
-      await refresh;
+      await tester.drag(
+        find.byType(SingleChildScrollView),
+        const Offset(0, 360),
+      );
+      await _pumpUntil(tester, () => profileRequests == 2);
 
       expect(profileRequests, 2);
       expect(find.text('Updated Zikel'), findsWidgets);
@@ -194,14 +197,14 @@ void main() {
   ) async {
     failProfileRefresh = true;
     await tester.pumpWidget(_testApp(const MyAccountScreen()));
-    await tester.pumpAndSettle();
+    await _pumpUntil(
+      tester,
+      () => find.text('Abdo Zikel').evaluate().isNotEmpty,
+    );
     expect(find.text('Abdo Zikel'), findsWidgets);
 
-    final refresh = tester
-        .state<RefreshIndicatorState>(find.byType(RefreshIndicator))
-        .show();
-    await tester.pumpAndSettle();
-    await refresh;
+    await tester.drag(find.byType(SingleChildScrollView), const Offset(0, 360));
+    await _pumpUntil(tester, () => profileRequests == 2);
 
     expect(profileRequests, 2);
     expect(find.text('Abdo Zikel'), findsWidgets);
@@ -212,7 +215,12 @@ void main() {
       findsOneWidget,
     );
   });
+}
 
+Future<void> _pumpUntil(WidgetTester tester, bool Function() condition) async {
+  for (var frame = 0; frame < 20 && !condition(); frame++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
 }
 
 Widget _testApp(

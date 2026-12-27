@@ -9,8 +9,6 @@ class AuthInterceptor extends Interceptor {
   final RefreshTokenService _refreshTokenService;
   final Dio _dio;
 
-  Future<bool>? _refreshFuture;
-
   static const String _retryKey = 'auth_retry';
 
   AuthInterceptor({
@@ -66,13 +64,37 @@ class AuthInterceptor extends Interceptor {
       final latestToken = await _tokenStorage.getAccessToken();
 
       if (latestToken == null || latestToken.isEmpty) {
-        _log('Cannot refresh because the access token is missing.');
-        handler.next(err);
+        _log('Access token missing; attempting coordinated refresh.');
+        final refreshed = await _refreshIfNeeded('');
+        if (!refreshed) {
+          final preservedToken = await _tokenStorage.getAccessToken();
+          if (preservedToken != null && preservedToken.isNotEmpty) {
+            final response = await _retryRequest(request, preservedToken);
+            handler.resolve(response);
+          } else {
+            handler.next(err);
+          }
+          return;
+        }
+        final newAccessToken = await _tokenStorage.getAccessToken();
+        if (newAccessToken == null || newAccessToken.isEmpty) {
+          handler.next(err);
+          return;
+        }
+        final response = await _retryRequest(request, newAccessToken);
+        handler.resolve(response);
         return;
       }
 
       final latestAuthorization = 'Bearer $latestToken';
       final requestAuthorization = request.headers['Authorization'];
+
+      if (requestAuthorization == null) {
+        _log('Request had no authorization; retrying with the current token.');
+        final response = await _retryRequest(request, latestToken);
+        handler.resolve(response);
+        return;
+      }
 
       // لو الطلب اتعاد بالفعل ورجع 401، ما نكرر محاولة الـ Refresh بلا نهاية.
       if (request.extra[_retryKey] == true) {
@@ -99,12 +121,18 @@ class AuthInterceptor extends Interceptor {
 
       final failedToken =
           _tokenFromAuthorization(requestAuthorization) ?? latestToken;
-      final refreshed = await _refreshOnce(failedToken);
+      final refreshed = await _refreshIfNeeded(failedToken);
 
       if (!refreshed) {
-        await _tokenStorage.clearTokens();
-        _log('Refresh was definitively rejected; session cleared.');
-        handler.next(err);
+        final preservedToken = await _tokenStorage.getAccessToken();
+        if (preservedToken != null && preservedToken.isNotEmpty) {
+          _log('Refresh was rejected but a newer credential pair is available.');
+          final response = await _retryRequest(request, preservedToken);
+          handler.resolve(response);
+        } else {
+          _log('Refresh was definitively rejected; session cleared.');
+          handler.next(err);
+        }
         return;
       }
 
@@ -127,27 +155,6 @@ class AuthInterceptor extends Interceptor {
       _log('Refresh/retry failed (${error.runtimeType}).');
       handler.next(err);
     }
-  }
-
-  Future<bool> _refreshOnce(String failedToken) {
-    final activeRefresh = _refreshFuture;
-
-    if (activeRefresh != null) {
-      _log('Joining in-flight refresh operation.');
-      return activeRefresh;
-    }
-
-    late final Future<bool> refresh;
-
-    refresh = _refreshIfNeeded(failedToken).whenComplete(() {
-      if (identical(_refreshFuture, refresh)) {
-        _refreshFuture = null;
-      }
-    });
-
-    _refreshFuture = refresh;
-
-    return refresh;
   }
 
   Future<bool> _refreshIfNeeded(String failedToken) async {
@@ -185,6 +192,8 @@ class AuthInterceptor extends Interceptor {
 
     return path.endsWith(_normalizePath(ApiConstants.login)) ||
         path.endsWith(_normalizePath(ApiConstants.register)) ||
+        path.endsWith(_normalizePath(ApiConstants.forgotPassword)) ||
+        path.endsWith(_normalizePath(ApiConstants.resetPassword)) ||
         path.endsWith(_normalizePath(ApiConstants.verifyOtp)) ||
         path.endsWith(_normalizePath(ApiConstants.resendOtp)) ||
         path.endsWith(_normalizePath(ApiConstants.refresh));

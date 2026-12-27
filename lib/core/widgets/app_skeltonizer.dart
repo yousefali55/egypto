@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:skeletonizer/skeletonizer.dart';
+import 'package:egypto/core/widgets/egypto_loading.dart';
 
 class AppSkeltonizer extends StatelessWidget {
   final bool enabled;
@@ -8,9 +8,8 @@ class AppSkeltonizer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Skeletonizer(
-      enabled: enabled,
-      effect: ShimmerEffect(),
+    return EgyptoLoadingOverlay(
+      isLoading: enabled,
       child: child,
     );
   }

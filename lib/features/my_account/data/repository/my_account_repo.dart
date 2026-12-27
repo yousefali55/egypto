@@ -5,7 +5,9 @@ import 'package:egypto/core/networking/api_error_handler.dart';
 import 'package:egypto/core/networking/api_service.dart';
 import 'package:egypto/features/my_account/data/models/identity_verification_request.dart';
 import 'package:egypto/features/my_account/data/models/update_profile_phone_request.dart';
+import 'package:egypto/features/my_account/data/models/change_password_request.dart';
 import 'package:egypto/features/my_account/data/models/user_profile_model.dart';
+import 'package:egypto/features/my_account/data/models/update_instapay_identifier_request.dart';
 
 class MyAccountRepo {
   MyAccountRepo(this._apiService);
@@ -25,6 +27,39 @@ class MyAccountRepo {
     }
   }
 
+  Future<void> logout() async {
+    try {
+      await _apiService.logout();
+    } on DioException catch (exception) {
+      throw ApiErrorHandler.handle(exception);
+    }
+  }
+
+  Future<void> updateInstapayIdentifier(String identifier) async {
+    try {
+      await _apiService.updateInstapayIdentifier(
+        UpdateInstapayIdentifierRequest(identifier: identifier.trim()),
+      );
+      final profile = _cachedProfile;
+      if (profile != null) {
+        _cachedProfile = UserProfileModel(
+          id: profile.id,
+          firstName: profile.firstName,
+          lastName: profile.lastName,
+          email: profile.email,
+          phone: profile.phone,
+          instapayIdentifier: identifier.trim(),
+          isHost: profile.isHost,
+          isAdmin: profile.isAdmin,
+          identityVerificationStatus: profile.identityVerificationStatus,
+          createdAt: profile.createdAt,
+        );
+      }
+    } on DioException catch (exception) {
+      throw ApiErrorHandler.handle(exception);
+    }
+  }
+
   Future<UserProfileModel> activateHost() async {
     try {
       await _apiService.activateHost();
@@ -34,9 +69,27 @@ class MyAccountRepo {
         throw const AppException(
           errorType: AppErrorType.validation,
           message: 'Host activation was not reflected in the profile.',
+          code: AppErrorCode.hostActivation,
         );
       }
+
       return profile;
+    } on DioException catch (exception) {
+      throw ApiErrorHandler.handle(exception);
+    }
+  }
+
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    try {
+      await _apiService.changePassword(
+        ChangePasswordRequest(
+          currentPassword: currentPassword,
+          newPassword: newPassword,
+        ),
+      );
     } on DioException catch (exception) {
       throw ApiErrorHandler.handle(exception);
     }
@@ -54,6 +107,7 @@ class MyAccountRepo {
           throw const AppException(
             errorType: AppErrorType.profileUnavailable,
             message: 'Profile details could not be loaded for phone update.',
+            code: AppErrorCode.profileUnavailable,
           );
         }
 
@@ -64,6 +118,7 @@ class MyAccountRepo {
         throw const AppException(
           errorType: AppErrorType.profileUnavailable,
           message: 'Profile first and last name are required to update phone.',
+          code: AppErrorCode.profileUnavailable,
         );
       }
       final currentProfile = profile!;
@@ -87,6 +142,7 @@ class MyAccountRepo {
         lastName: currentProfile.lastName,
         email: currentProfile.email,
         phone: updatedPhone,
+        instapayIdentifier: currentProfile.instapayIdentifier,
         isHost: currentProfile.isHost,
         isAdmin: currentProfile.isAdmin,
         identityVerificationStatus: currentProfile.identityVerificationStatus,
@@ -118,7 +174,16 @@ class MyAccountRepo {
       throw const AppException(
         errorType: AppErrorType.invalidUpload,
         message: 'One of the selected images is no longer available.',
+        code: AppErrorCode.invalidUpload,
       );
+    }
+  }
+
+  Future<dynamic> getIdentityVerificationStatus() async {
+    try {
+      return await _apiService.getIdentityVerificationStatus();
+    } on DioException catch (exception) {
+      throw ApiErrorHandler.handle(exception);
     }
   }
 

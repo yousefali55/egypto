@@ -1,6 +1,8 @@
 import 'dart:typed_data';
 
 import 'package:egypto/core/networking/api_constants.dart';
+import 'package:egypto/core/networking/api_error_handler.dart';
+import 'package:egypto/core/widgets/egypto_loading.dart';
 import 'package:egypto/features/admin/data/models/admin_identity_details.dart';
 import 'package:egypto/generated/l10n.dart';
 import 'package:flutter/material.dart';
@@ -57,6 +59,7 @@ class _AdminDocumentImageState extends State<AdminDocumentImage> {
     final theme = Theme.of(context);
     final strings = S.of(context);
     final url = ApiConstants.resolveUploadUrl(widget.path);
+    final pathIsMissing = widget.path == null || widget.path!.trim().isEmpty;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -65,8 +68,10 @@ class _AdminDocumentImageState extends State<AdminDocumentImage> {
           padding: const EdgeInsetsDirectional.only(start: 4, bottom: 8),
           child: Text(widget.label, style: theme.textTheme.titleSmall),
         ),
-        if (url == null)
+        if (pathIsMissing)
           _DocumentMessage(message: strings.adminDocumentMissing)
+        else if (url == null)
+          _DocumentMessage(message: strings.adminInvalidImageUrl)
         else
           ClipRRect(
             borderRadius: BorderRadius.circular(8),
@@ -79,11 +84,14 @@ class _AdminDocumentImageState extends State<AdminDocumentImage> {
                 future: _imageFuture,
                 builder: (context, snapshot) {
                   if (snapshot.connectionState != ConnectionState.done) {
-                    return const CircularProgressIndicator();
+                    return const EgyptoLoadingIndicator(size: 14, spacing: 8);
                   }
                   if (snapshot.hasError || !snapshot.hasData) {
                     return _DocumentMessage(
-                      message: strings.adminImageLoadError,
+                      message: _documentImageErrorMessage(
+                        strings,
+                        snapshot.error,
+                      ),
                       retryLabel: strings.retry,
                       onRetry: _retry,
                     );
@@ -141,6 +149,114 @@ class _AdminDocumentImageState extends State<AdminDocumentImage> {
       ),
     );
   }
+}
+
+class AdminPaymentReceiptDocument extends StatelessWidget {
+  const AdminPaymentReceiptDocument({
+    super.key,
+    required this.label,
+    required this.bytes,
+    required this.contentType,
+  });
+
+  final String label;
+  final Uint8List bytes;
+  final String? contentType;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final mediaType = contentType?.split(';').first.trim().toLowerCase();
+    final isPreviewableImage =
+        mediaType == 'image/jpeg' ||
+        mediaType == 'image/png' ||
+        mediaType == 'image/webp' ||
+        mediaType == 'image/gif' ||
+        mediaType == 'image/bmp';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsetsDirectional.only(start: 4, bottom: 8),
+          child: Text(label, style: theme.textTheme.titleSmall),
+        ),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(8),
+          child: Container(
+            height: 280,
+            width: double.infinity,
+            color: theme.colorScheme.surfaceContainerHighest,
+            alignment: Alignment.center,
+            child: bytes.isEmpty
+                ? _DocumentMessage(message: S.of(context).adminImageLoadError)
+                : !isPreviewableImage
+                ? _DocumentMessage(
+                    message: S.of(context).adminUnsupportedReceiptFormat,
+                  )
+                : GestureDetector(
+                    onTap: () => _showPreview(context),
+                    child: Image.memory(
+                      bytes,
+                      fit: BoxFit.contain,
+                      width: double.infinity,
+                      height: double.infinity,
+                      errorBuilder: (context, error, stackTrace) =>
+                          _DocumentMessage(
+                            message: S.of(context).adminImageLoadError,
+                          ),
+                    ),
+                  ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  void _showPreview(BuildContext context) {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => Dialog.fullscreen(
+        child: Scaffold(
+          appBar: AppBar(
+            title: Text(label),
+            leading: IconButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              tooltip: S.of(dialogContext).back,
+              icon: const Icon(Icons.close_rounded),
+            ),
+          ),
+          body: Center(
+            child: InteractiveViewer(
+              child: Image.memory(
+                bytes,
+                fit: BoxFit.contain,
+                errorBuilder: (context, error, stackTrace) => _DocumentMessage(
+                  message: S.of(context).adminImageLoadError,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+String _documentImageErrorMessage(S strings, Object? error) {
+  if (error is! AppException) return strings.adminImageLoadError;
+  return switch (error.errorType) {
+    AppErrorType.unauthorized => strings.adminSessionExpired,
+    AppErrorType.forbidden => strings.adminUnauthorized,
+    AppErrorType.network || AppErrorType.timeout => strings.adminNetworkError,
+    AppErrorType.notFound => strings.adminDocumentMissing,
+    AppErrorType.validation ||
+    AppErrorType.invalidUpload => strings.adminInvalidImageUrl,
+    AppErrorType.conflict => strings.adminConflictError,
+    AppErrorType.server => strings.adminServerError,
+    AppErrorType.profileUnavailable ||
+    AppErrorType.unknown => strings.adminImageLoadError,
+  };
 }
 
 class _DocumentMessage extends StatelessWidget {

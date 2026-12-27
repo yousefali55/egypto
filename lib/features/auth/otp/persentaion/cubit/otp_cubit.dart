@@ -13,20 +13,17 @@ class OtpCubit extends Cubit<OtpState> {
   bool _verificationInFlight = false;
   bool _resendInFlight = false;
 
-  Future<void> verify(String otp) async {
-    final normalizedOtp = otp.trim();
+  Future<void> submitOtp(String otp) async {
     if (_verificationInFlight ||
         _resendInFlight ||
-        !RegExp(r'^[0-9]{6}$').hasMatch(normalizedOtp)) {
+        !RegExp(r'^[0-9]{6}$').hasMatch(otp)) {
       return;
     }
 
     _verificationInFlight = true;
     emit(OtpVerifying());
     try {
-      await otpRepo.verifyOtp(
-        VerifyOtpRequest(email: email, otp: normalizedOtp),
-      );
+      await otpRepo.verifyOtp(VerifyOtpRequest(email: email, otp: otp));
       emit(OtpVerified());
     } on AppException catch (exception) {
       emit(OtpVerificationFailure(exception));
@@ -45,7 +42,9 @@ class OtpCubit extends Cubit<OtpState> {
   }
 
   Future<void> resend() async {
-    if (_verificationInFlight || _resendInFlight) return;
+    if (_verificationInFlight || _resendInFlight) {
+      return;
+    }
 
     _resendInFlight = true;
     emit(OtpResending());

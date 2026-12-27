@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:egypto/core/widgets/egypto_loading.dart';
 import 'package:egypto/features/my_account/presentation/identity_verification/identity_image_picker.dart';
 import 'package:egypto/features/my_account/presentation/identity_verification/identity_verification_cubit.dart';
 import 'package:egypto/generated/l10n.dart';
@@ -539,11 +540,7 @@ class _BottomControls extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (submitting) ...[
-            LinearProgressIndicator(
-              value: state.progress > 0 ? state.progress : null,
-              borderRadius: BorderRadius.circular(20.r),
-              color: Theme.of(context).colorScheme.primary,
-            ),
+            const Center(child: EgyptoLoadingIndicator(size: 10, spacing: 5)),
             SizedBox(height: 10.h),
           ],
           Row(
@@ -575,7 +572,7 @@ class _BottomControls extends StatelessWidget {
                     ),
                   ),
                   child: submitting
-                      ? Text(strings.identityUploading)
+                      ? const EgyptoLoadingIndicator(size: 7, spacing: 3)
                       : Text(
                           state.isReview
                               ? strings.identityConfirmSubmit

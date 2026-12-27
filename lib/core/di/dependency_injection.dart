@@ -9,10 +9,14 @@ import 'package:egypto/features/auth/login/data/repository/login_repo.dart';
 import 'package:egypto/features/auth/login/persentation/cubit/login_cubit.dart';
 import 'package:egypto/features/auth/otp/data/repository/otp_repo.dart';
 import 'package:egypto/features/auth/otp/persentaion/cubit/otp_cubit.dart';
+import 'package:egypto/features/auth/password_reset/data/repository/password_recovery_repo.dart';
+import 'package:egypto/features/auth/password_reset/presentation/cubit/forgot_password_cubit.dart';
+import 'package:egypto/features/auth/password_reset/presentation/cubit/reset_password_cubit.dart';
 import 'package:egypto/features/auth/register/data/repo/register_repo.dart';
 import 'package:egypto/features/auth/register/persentation/cubit/register_cubit.dart';
 import 'package:egypto/features/my_account/data/repository/my_account_repo.dart';
 import 'package:egypto/features/my_account/presentation/cubit/my_account_cubit.dart';
+import 'package:egypto/features/my_account/presentation/cubit/change_password_cubit.dart';
 import 'package:egypto/features/my_account/presentation/phone_number/edit_phone_cubit.dart';
 import 'package:egypto/features/my_account/presentation/identity_verification/identity_image_picker.dart';
 import 'package:egypto/features/my_account/presentation/identity_verification/identity_verification_cubit.dart';
@@ -26,6 +30,7 @@ import 'package:egypto/features/admin/presentation/cubit/admin_cubit.dart';
 import 'package:egypto/features/bookings/data/repository/booking_repository.dart';
 import 'package:egypto/features/bookings/presentation/cubit/guest_booking_cubit.dart';
 import 'package:egypto/features/bookings/presentation/cubit/host_bookings_cubit.dart';
+import 'package:egypto/features/onboarding/data/cubit/on_boarding_cubit.dart';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get_it/get_it.dart';
@@ -95,6 +100,16 @@ void setupDependencies() {
     (email, _) => OtpCubit(otpRepo: getIt<OtpRepo>(), email: email),
   );
 
+  getIt.registerLazySingleton<PasswordRecoveryRepo>(
+    () => PasswordRecoveryRepo(getIt<ApiService>()),
+  );
+  getIt.registerFactory<ForgotPasswordCubit>(
+    () => ForgotPasswordCubit(getIt<PasswordRecoveryRepo>()),
+  );
+  getIt.registerFactory<ResetPasswordCubit>(
+    () => ResetPasswordCubit(getIt<PasswordRecoveryRepo>()),
+  );
+
   getIt.registerLazySingleton<MyAccountRepo>(
     () => MyAccountRepo(getIt<ApiService>()),
   );
@@ -105,6 +120,10 @@ void setupDependencies() {
       getIt<TokenStorage>(),
       getIt<RefreshTokenService>(),
     ),
+  );
+
+  getIt.registerFactory<ChangePasswordCubit>(
+    () => ChangePasswordCubit(getIt<MyAccountRepo>()),
   );
 
   getIt.registerFactory<EditPhoneCubit>(
@@ -118,6 +137,8 @@ void setupDependencies() {
       getIt<IdentityImagePicker>(),
     ),
   );
+
+  getIt.registerFactory<OnBoardingCubit>(() => OnBoardingCubit());
 
   getIt.registerLazySingleton<HostPropertiesRepo>(
     () => HostPropertiesRepo(getIt<ApiService>()),
@@ -150,7 +171,6 @@ void setupDependencies() {
   getIt.registerFactory<HostBookingsCubit>(
     () => HostBookingsCubit(getIt<BookingRepository>()),
   );
-
   getIt.registerLazySingleton<AdminRepo>(
     () => AdminRepo(getIt<ApiService>(), getIt<Dio>()),
   );

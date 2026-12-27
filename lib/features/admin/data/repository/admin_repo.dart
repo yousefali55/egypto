@@ -5,7 +5,9 @@ import 'package:egypto/core/networking/api_constants.dart';
 import 'package:egypto/core/networking/api_error_handler.dart';
 import 'package:egypto/core/networking/api_service.dart';
 import 'package:egypto/features/admin/data/models/admin_identity_details.dart';
+import 'package:egypto/features/admin/data/models/admin_booking.dart';
 import 'package:egypto/features/admin/data/models/admin_pending_page.dart';
+import 'package:egypto/features/admin/data/models/admin_api_requests.dart';
 
 class AdminRepo {
   AdminRepo(this._apiService, this._dio);
@@ -13,57 +15,194 @@ class AdminRepo {
   final ApiService _apiService;
   final Dio _dio;
 
-  Future<List<Map<String, dynamic>>> getPendingPayments() async {
+  Future<dynamic> getDashboardStats() async {
     try {
-      final response = await _apiService.getAdminPendingPayments();
-      if (response is Map) {
-        final map = Map<String, dynamic>.from(response);
-        final raw = map['items'] ?? map['payments'] ?? map['data'];
-        if (raw is List) {
-          return raw
-              .whereType<Map>()
-              .map((item) => Map<String, dynamic>.from(item))
-              .toList(growable: false);
-        }
+      return await _apiService.getAdminDashboardStats();
+    } on DioException catch (exception) {
+      throw ApiErrorHandler.handle(exception);
+    }
+  }
+
+  Future<AdminBookingPage> getAdminBookings({
+    required int pageNumber,
+    required int pageSize,
+  }) async {
+    try {
+      final response = await _apiService.getAdminBookings(pageNumber, pageSize);
+      if (response is! Map) {
+        throw const AppException(
+          errorType: AppErrorType.validation,
+          message: 'The Admin bookings response was not an object.',
+        );
       }
-      if (response is List) {
-        return response
-            .whereType<Map>()
-            .map((item) => Map<String, dynamic>.from(item))
-            .toList(growable: false);
+      return AdminBookingPage.fromJson(Map<String, dynamic>.from(response));
+    } on DioException catch (exception) {
+      throw ApiErrorHandler.handle(exception);
+    }
+  }
+
+  Future<AdminBookingDetails> getAdminBookingDetails(String bookingId) async {
+    try {
+      final response = await _apiService.getAdminBookingDetails(bookingId);
+      if (response is! Map) {
+        throw const AppException(
+          errorType: AppErrorType.validation,
+          message: 'The Admin booking detail response was not an object.',
+        );
       }
-      throw const AppException(
-        errorType: AppErrorType.validation,
-        message: 'The pending payments response did not contain a list.',
+      return AdminBookingDetails.fromJson(Map<String, dynamic>.from(response));
+    } on DioException catch (exception) {
+      throw ApiErrorHandler.handle(exception);
+    }
+  }
+
+  Future<dynamic> getFinancialQueue({String? type, String? status}) async {
+    try {
+      return await _apiService.getAdminFinancialQueue(type, status);
+    } on DioException catch (exception) {
+      throw ApiErrorHandler.handle(exception);
+    }
+  }
+
+  Future<Object?> resolveDispute(
+    String disputeId,
+    ResolveDisputeRequest request,
+  ) => _runAction(() => _apiService.resolveAdminDispute(disputeId, request));
+
+  Future<Object?> executePayout(
+    String payoutId,
+    FinancialExecutionRequest request,
+    MultipartFile evidenceFile,
+  ) {
+    request.validate();
+    return _runAction(
+      () => _apiService.executeAdminPayout(
+        payoutId,
+        request.amount,
+        request.currency,
+        request.transactionTimestamp,
+        request.externalReference,
+        request.recipientIdentifier,
+        evidenceFile,
+      ),
+    );
+  }
+
+  Future<Object?> executeRefund(
+    String refundId,
+    FinancialExecutionRequest request,
+    MultipartFile evidenceFile,
+  ) {
+    request.validate();
+    return _runAction(
+      () => _apiService.executeAdminRefund(
+        refundId,
+        request.amount,
+        request.currency,
+        request.transactionTimestamp,
+        request.externalReference,
+        request.recipientIdentifier,
+        evidenceFile,
+      ),
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> getManualReviewPayments() async {
+    try {
+      return _parsePendingPayments(
+        await _apiService.getAdminManualReviewPayments(),
       );
     } on DioException catch (exception) {
       throw ApiErrorHandler.handle(exception);
     }
+  }
+
+  Future<List<Map<String, dynamic>>> getPendingPayments() async {
+    try {
+      final response = await _apiService.getAdminPendingPayments();
+      return _parsePendingPayments(response);
+    } on DioException catch (exception) {
+      throw ApiErrorHandler.handle(exception);
+    }
+  }
+
+  List<Map<String, dynamic>> _parsePendingPayments(Object? response) {
+    Object? value = response;
+    for (var depth = 0; depth < 4; depth++) {
+      if (value is List) {
+        if (value.any((item) => item is! Map)) {
+          throw const AppException(
+            errorType: AppErrorType.validation,
+            message: 'The pending payments response contains an invalid item.',
+          );
+        }
+        return value
+            .map((item) => Map<String, dynamic>.from(item as Map))
+            .toList(growable: false);
+      }
+      if (value is! Map) break;
+
+      final map = Map<String, dynamic>.from(value);
+      final list = map['items'] ?? map['payments'];
+      if (list is List) {
+        value = list;
+        continue;
+      }
+      if (map.containsKey('data')) {
+        value = map['data'];
+        continue;
+      }
+      break;
+    }
+
+    throw const AppException(
+      errorType: AppErrorType.validation,
+      message: 'The pending payments response did not contain a list.',
+    );
   }
 
   Future<Map<String, dynamic>> getPaymentReceipt(String bookingId) async {
     try {
       final response = await _apiService.getAdminPaymentReceipt(bookingId);
-      if (response is Map) return Map<String, dynamic>.from(response);
-      if (response is String) return {'receiptUrl': response};
-      throw const AppException(
-        errorType: AppErrorType.validation,
-        message: 'The payment receipt response did not contain receipt details.',
-      );
+      if (response.data.isEmpty) {
+        throw const AppException(
+          errorType: AppErrorType.server,
+          message: 'The payment receipt response was empty.',
+        );
+      }
+      return {
+        'receiptAvailable': true,
+        'receiptBytes': Uint8List.fromList(response.data),
+        'contentType': response.response.headers.value(
+          Headers.contentTypeHeader,
+        ),
+      };
     } on DioException catch (exception) {
       throw ApiErrorHandler.handle(exception);
     }
   }
 
-  Future<Uint8List> getPaymentReceiptImage(String path) =>
-      getIdentityDocumentImage(path);
+  Future<Object?> approvePayment(
+    String bookingId,
+    ConfirmReceiptRequest request,
+  ) => _runAction(() => _apiService.approveAdminPayment(bookingId, request));
 
-  Future<Object?> approvePayment(String bookingId) =>
-      _runAction(() => _apiService.approveAdminPayment(bookingId));
+  Future<Object?> rejectPayment(
+    String bookingId,
+    RejectReceiptRequest request,
+  ) => _runAction(() => _apiService.rejectAdminPayment(bookingId, request));
 
-  Future<Object?> rejectPayment(String bookingId, {String? reason}) async {
-    return _runAction(() => _apiService.rejectAdminPayment(bookingId));
-  }
+  Future<Object?> acceptManualReview(
+    String bookingId,
+    AcceptManualReviewRequest request,
+  ) =>
+      _runAction(() => _apiService.acceptAdminManualReview(bookingId, request));
+
+  Future<Object?> rejectManualReview(
+    String bookingId,
+    RejectManualFinancialReviewRequest request,
+  ) =>
+      _runAction(() => _apiService.rejectAdminManualReview(bookingId, request));
 
   Future<AdminPendingPage> getPendingIdentity({
     required int pageNumber,
@@ -97,6 +236,23 @@ class AdminRepo {
       );
 
   Future<Uint8List> getIdentityDocumentImage(String path) async {
+    final trimmedPath = path.trim();
+    if (!trimmedPath.contains('/') &&
+        Uri.tryParse(trimmedPath)?.hasScheme != true) {
+      try {
+        final bytes = await _apiService.getMedia(trimmedPath);
+        if (bytes.isEmpty) {
+          throw const AppException(
+            errorType: AppErrorType.server,
+            message: 'The identity document response was empty.',
+          );
+        }
+        return Uint8List.fromList(bytes);
+      } on DioException catch (exception) {
+        throw ApiErrorHandler.handle(exception);
+      }
+    }
+
     final url = ApiConstants.resolveUploadUrl(path);
     if (url == null) {
       throw const AppException(

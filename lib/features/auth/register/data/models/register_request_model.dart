@@ -1,5 +1,6 @@
 import 'package:json_annotation/json_annotation.dart';
 part 'register_request_model.g.dart';
+
 @JsonSerializable()
 class RegisterRequestModel {
   final String firstName;
@@ -15,8 +16,8 @@ class RegisterRequestModel {
     required this.password,
     required this.role,
   });
-  factory RegisterRequestModel.fromJson(Map<String, dynamic> json) => 
-  _$RegisterRequestModelFromJson(json);
+  factory RegisterRequestModel.fromJson(Map<String, dynamic> json) =>
+      _$RegisterRequestModelFromJson(json);
   Map<String, dynamic> toJson() => _$RegisterRequestModelToJson(this);
 }
 

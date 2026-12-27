@@ -19,6 +19,33 @@ class RegisterCubit extends Cubit<RegisterState> {
 
   Future<void> register() async {
     if (_registrationInFlight) return;
+    if (firstNameController.text.trim().isEmpty ||
+        lastNameController.text.trim().isEmpty ||
+        emailController.text.trim().isEmpty ||
+        passwordController.text.isEmpty) {
+      emit(
+        RegisterFailure(
+          exception: const AppException(
+            errorType: AppErrorType.validation,
+            message: 'Required fields are missing.',
+            code: AppErrorCode.missingRequiredFields,
+          ),
+        ),
+      );
+      return;
+    }
+    if (passwordController.text.length < 8) {
+      emit(
+        RegisterFailure(
+          exception: const AppException(
+            errorType: AppErrorType.validation,
+            message: 'Password is too short.',
+            code: AppErrorCode.passwordValidation,
+          ),
+        ),
+      );
+      return;
+    }
     final role = selectedRole;
     if (role == null) {
       emit(RegisterRoleRequired());

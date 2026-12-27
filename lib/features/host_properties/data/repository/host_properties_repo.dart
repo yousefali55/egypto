@@ -41,6 +41,50 @@ class HostPropertiesRepo {
     }
   }
 
+  Future<Map<String, dynamic>> getHostProperty(String propertyId) async {
+    try {
+      final response = await _apiService.getHostProperty(propertyId);
+      if (response is! Map) {
+        throw const AppException(
+          errorType: AppErrorType.validation,
+          message: 'The host property response was not an object.',
+        );
+      }
+      return Map<String, dynamic>.from(response);
+    } on DioException catch (exception) {
+      throw ApiErrorHandler.handle(exception);
+    }
+  }
+
+  Future<void> updateProperty(
+    String propertyId,
+    UpdatePropertyRequest request,
+  ) async {
+    try {
+      await _apiService.updateProperty(propertyId, request);
+    } on DioException catch (exception) {
+      throw ApiErrorHandler.handle(exception);
+    }
+  }
+
+  Future<Object?> getPropertyAvailability({
+    required String propertyId,
+    required int month,
+    required int year,
+  }) async {
+    if (month < 1 || month > 12) {
+      throw ArgumentError.value(month, 'month', 'Must be from 1 to 12.');
+    }
+    if (year < 1) {
+      throw ArgumentError.value(year, 'year', 'Must be positive.');
+    }
+    try {
+      return await _apiService.getPropertyAvailability(propertyId, month, year);
+    } on DioException catch (exception) {
+      throw ApiErrorHandler.handle(exception);
+    }
+  }
+
   Future<String> createProperty(CreatePropertyRequest request) async {
     try {
       final response = await _apiService.createProperty(request.toJson());
@@ -101,6 +145,33 @@ class HostPropertiesRepo {
         errorType: AppErrorType.invalidUpload,
         message: 'A selected image is no longer available. Select it again.',
       );
+    }
+  }
+
+  Future<void> deletePropertyImage(String propertyId, String imageId) async {
+    try {
+      await _apiService.deletePropertyImage(propertyId, imageId);
+    } on DioException catch (exception) {
+      throw ApiErrorHandler.handle(exception);
+    }
+  }
+
+  Future<void> setPropertyCoverImage(String propertyId, String imageId) async {
+    try {
+      await _apiService.setPropertyCoverImage(propertyId, imageId);
+    } on DioException catch (exception) {
+      throw ApiErrorHandler.handle(exception);
+    }
+  }
+
+  Future<void> reorderPropertyImages(
+    String propertyId,
+    ReorderPropertyImagesRequest request,
+  ) async {
+    try {
+      await _apiService.reorderPropertyImages(propertyId, request);
+    } on DioException catch (exception) {
+      throw ApiErrorHandler.handle(exception);
     }
   }
 

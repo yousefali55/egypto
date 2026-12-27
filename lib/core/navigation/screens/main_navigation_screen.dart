@@ -1,5 +1,6 @@
 import 'package:egypto/core/navigation/cubit/floating_bottom_nav_bar_cubit.dart';
 import 'package:egypto/core/navigation/floating_bottom_nav_bar.dart';
+import 'package:egypto/core/widgets/egypto_loading.dart';
 import 'package:egypto/features/admin/presentation/screens/admin_home_screen.dart';
 import 'package:egypto/features/explore/screens/explore_screen.dart';
 import 'package:egypto/features/home/presentaion/home_screen.dart';
@@ -78,58 +79,51 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
           final safeIndex = currentIndex < screens.length ? currentIndex : 3;
 
-          return Scaffold(
-            body: Stack(
-              children: [
-                IndexedStack(index: safeIndex, children: screens),
-                if (!_roleResolved)
-                  Positioned.fill(
-                    child: ColoredBox(
-                      color: Theme.of(context).scaffoldBackgroundColor,
-                      child: const Center(child: CircularProgressIndicator()),
-                    ),
-                  ),
-                if (_roleResolved)
-                  Positioned(
-                    left: 20.w,
-                    right: 20.w,
-                    bottom: MediaQuery.paddingOf(context).bottom + 16.h,
-                    child: FloatingBottomNavBar(
-                      currentIndex: safeIndex,
-                      onItemSelected: (index) {
-                        context.read<FloatingBottomNavBarCubit>().changeindex(
-                          index,
-                        );
-                      },
-                      items: [
-                        FloatingBottomNavItem(
-                          icon: SvgPicture.asset('assets/svgs/house.svg'),
-                          label: S.of(context).home,
-                        ),
-
-                        FloatingBottomNavItem(
-                          icon: SvgPicture.asset('assets/svgs/messages.svg'),
-                          label: S.of(context).messages,
-                        ),
-
-                        FloatingBottomNavItem(
-                          icon: SvgPicture.asset('assets/svgs/explore.svg'),
-                          label: S.of(context).explore,
-                        ),
-
-                        FloatingBottomNavItem(
-                          icon: SvgPicture.asset('assets/svgs/home.svg'),
-                          label: S.of(context).MyAccount,
-                        ),
-                        if (isHost)
+          return EgyptoLoadingOverlay(
+            isLoading: !_roleResolved,
+            child: Scaffold(
+              body: Stack(
+                children: [
+                  IndexedStack(index: safeIndex, children: screens),
+                  if (_roleResolved)
+                    Positioned(
+                      left: 20.w,
+                      right: 20.w,
+                      bottom: MediaQuery.paddingOf(context).bottom + 16.h,
+                      child: FloatingBottomNavBar(
+                        currentIndex: safeIndex,
+                        onItemSelected: (index) {
+                          context.read<FloatingBottomNavBarCubit>().changeindex(
+                            index,
+                          );
+                        },
+                        items: [
                           FloatingBottomNavItem(
-                            icon: const Icon(Icons.add_home_rounded),
-                            label: S.of(context).addPropertyTitle,
+                            icon: SvgPicture.asset('assets/svgs/house.svg'),
+                            label: S.of(context).home,
                           ),
-                      ],
+                          FloatingBottomNavItem(
+                            icon: SvgPicture.asset('assets/svgs/messages.svg'),
+                            label: S.of(context).messages,
+                          ),
+                          FloatingBottomNavItem(
+                            icon: SvgPicture.asset('assets/svgs/explore.svg'),
+                            label: S.of(context).explore,
+                          ),
+                          FloatingBottomNavItem(
+                            icon: SvgPicture.asset('assets/svgs/home.svg'),
+                            label: S.of(context).MyAccount,
+                          ),
+                          if (isHost)
+                            FloatingBottomNavItem(
+                              icon: const Icon(Icons.add_home_rounded),
+                              label: S.of(context).addPropertyTitle,
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           );
         },

@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:egypto/core/networking/api_error_handler.dart';
+import 'package:egypto/core/networking/api_error_localizer.dart';
 import 'package:egypto/core/theming/app_colors.dart';
+import 'package:egypto/core/widgets/egypto_loading.dart';
 import 'package:egypto/features/auth/otp/persentaion/cubit/otp_cubit.dart';
 import 'package:egypto/features/auth/widgets/login_or_register_button.dart';
 import 'package:egypto/features/auth/widgets/main_text.dart';
@@ -14,9 +16,14 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class OTPEnterScreen extends StatefulWidget {
-  const OTPEnterScreen({super.key, required this.email});
+  const OTPEnterScreen({
+    super.key,
+    required this.email,
+    this.autoResendOnOpen = false,
+  });
 
   final String email;
+  final bool autoResendOnOpen;
 
   @override
   State<OTPEnterScreen> createState() => _OTPEnterScreenState();
@@ -25,6 +32,17 @@ class OTPEnterScreen extends StatefulWidget {
 class _OTPEnterScreenState extends State<OTPEnterScreen> {
   final TextEditingController _otpController = TextEditingController();
   int _countdownRestartKey = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.autoResendOnOpen) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        context.read<OtpCubit>().resend();
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -85,8 +103,9 @@ class _OTPEnterScreenState extends State<OTPEnterScreen> {
                       ? SizedBox(
                           height: 60.h,
                           child: Center(
-                            child: CircularProgressIndicator(
-                              color: Theme.of(context).colorScheme.primary,
+                            child: const EgyptoLoadingIndicator(
+                              size: 8,
+                              spacing: 4,
                             ),
                           ),
                         )
@@ -103,7 +122,7 @@ class _OTPEnterScreenState extends State<OTPEnterScreen> {
                               );
                               return;
                             }
-                            context.read<OtpCubit>().verify(
+                            context.read<OtpCubit>().submitOtp(
                               _otpController.text,
                             );
                           },
@@ -118,17 +137,11 @@ class _OTPEnterScreenState extends State<OTPEnterScreen> {
   }
 
   void _showError(BuildContext context, AppException exception) {
-    final strings = S.of(context);
-    final message = switch (exception.errorType) {
-      AppErrorType.network || AppErrorType.timeout => strings.otpNetworkError,
-      AppErrorType.validation ||
-      AppErrorType.unauthorized ||
-      AppErrorType.forbidden => strings.otpInvalidOrExpired,
-      AppErrorType.server => strings.otpServerError,
-      _ => strings.otpGenericError,
-    };
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(backgroundColor: AppColors.red, content: Text(message)),
+      SnackBar(
+        backgroundColor: AppColors.red,
+        content: Text(exception.localizedMessage(context)),
+      ),
     );
   }
 }
@@ -138,24 +151,30 @@ class OtpCountdown extends StatefulWidget {
     super.key,
     required this.isResending,
     required this.onResend,
-    this.duration = const Duration(minutes: 5),
+    this.onExpired,
+    this.duration = const Duration(seconds: 60),
   });
 
   final bool isResending;
   final VoidCallback onResend;
+  final VoidCallback? onExpired;
   final Duration duration;
 
   @override
   State<OtpCountdown> createState() => _OtpCountdownState();
 }
 
-class _OtpCountdownState extends State<OtpCountdown> {
+class _OtpCountdownState extends State<OtpCountdown>
+    with WidgetsBindingObserver {
   Timer? _timer;
   late int _remainingSeconds;
+  DateTime? _deadline;
+  bool _expiredNotified = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _remainingSeconds = widget.duration.inSeconds;
     _startTimer();
   }
@@ -171,24 +190,68 @@ class _OtpCountdownState extends State<OtpCountdown> {
 
   void _startTimer() {
     _timer?.cancel();
+    _expiredNotified = false;
+    _deadline = DateTime.now().add(widget.duration);
     if (_remainingSeconds <= 0) return;
-    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (!mounted) {
-        timer.cancel();
-        return;
-      }
-      setState(() {
-        _remainingSeconds--;
-        if (_remainingSeconds <= 0) {
-          _remainingSeconds = 0;
-          timer.cancel();
-        }
-      });
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
+  }
+
+  void _tick() {
+    if (!mounted) return;
+    final nextRemainingSeconds = _remainingSeconds - 1;
+    setState(() {
+      _remainingSeconds = nextRemainingSeconds < 0 ? 0 : nextRemainingSeconds;
     });
+    if (_remainingSeconds == 0) {
+      _timer?.cancel();
+      _notifyExpired();
+    }
+  }
+
+  void _syncWithDeadline() {
+    if (!mounted || _deadline == null) return;
+    final millisecondsRemaining = _deadline!
+        .difference(DateTime.now())
+        .inMilliseconds;
+    final remainingSeconds = millisecondsRemaining <= 0
+        ? 0
+        : (millisecondsRemaining + 999) ~/ 1000;
+    if (remainingSeconds == _remainingSeconds) return;
+
+    setState(() => _remainingSeconds = remainingSeconds);
+    if (remainingSeconds == 0) {
+      _timer?.cancel();
+      _notifyExpired();
+    }
+  }
+
+  void _notifyExpired() {
+    if (_expiredNotified || widget.onExpired == null) return;
+    _expiredNotified = true;
+    widget.onExpired!();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.detached) {
+      _timer?.cancel();
+      return;
+    }
+    if (state == AppLifecycleState.resumed) {
+      _syncWithDeadline();
+      if (_remainingSeconds > 0) {
+        _timer?.cancel();
+        _timer = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
+      }
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
     super.dispose();
   }
@@ -207,26 +270,8 @@ class _OtpCountdownState extends State<OtpCountdown> {
                 ? SizedBox(
                     key: const ValueKey('resending'),
                     height: 48.h,
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        SizedBox(
-                          width: 20.w,
-                          height: 20.h,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2.5,
-                            color: theme.colorScheme.primary,
-                          ),
-                        ),
-                        SizedBox(width: 8.w),
-                        Text(
-                          S.of(context).otpResending,
-                          style: GoogleFonts.cairo(
-                            color: theme.colorScheme.onSurfaceVariant,
-                            fontSize: 13.sp,
-                          ),
-                        ),
-                      ],
+                    child: const Center(
+                      child: EgyptoLoadingIndicator(size: 8, spacing: 4),
                     ),
                   )
                 : TextButton.icon(

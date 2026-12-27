@@ -16,9 +16,10 @@ final class EditPhoneSuccess extends EditPhoneState {
 }
 
 final class EditPhoneFailure extends EditPhoneState {
-  EditPhoneFailure(this.errorType);
+  EditPhoneFailure(this.exception);
 
-  final AppErrorType errorType;
+  final AppException exception;
+  AppErrorType get errorType => exception.errorType;
 }
 
 class EditPhoneCubit extends Cubit<EditPhoneState> {
@@ -31,7 +32,15 @@ class EditPhoneCubit extends Cubit<EditPhoneState> {
 
     final phone = normalizeEgyptianMobileNumber(input);
     if (phone == null) {
-      emit(EditPhoneFailure(AppErrorType.validation));
+      emit(
+        EditPhoneFailure(
+          const AppException(
+            errorType: AppErrorType.validation,
+            message: 'Invalid phone number.',
+            code: AppErrorCode.invalidPhoneNumber,
+          ),
+        ),
+      );
       return;
     }
 
@@ -40,9 +49,19 @@ class EditPhoneCubit extends Cubit<EditPhoneState> {
       final confirmedPhone = await _repository.updatePhone(phone);
       if (!isClosed) emit(EditPhoneSuccess(confirmedPhone ?? phone));
     } on AppException catch (exception) {
-      if (!isClosed) emit(EditPhoneFailure(exception.errorType));
+      if (!isClosed) emit(EditPhoneFailure(exception));
     } catch (_) {
-      if (!isClosed) emit(EditPhoneFailure(AppErrorType.unknown));
+      if (!isClosed) {
+        emit(
+          EditPhoneFailure(
+            const AppException(
+              errorType: AppErrorType.unknown,
+              message: 'Could not update phone.',
+              code: AppErrorCode.unknown,
+            ),
+          ),
+        );
+      }
     }
   }
 }

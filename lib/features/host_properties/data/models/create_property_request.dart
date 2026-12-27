@@ -39,6 +39,9 @@ class PropertyLocationRequest {
     required this.country,
     required this.governorate,
     required this.city,
+    this.district,
+    this.street,
+    this.buildingNumber,
     required this.address,
     required this.latitude,
     required this.longitude,
@@ -47,6 +50,9 @@ class PropertyLocationRequest {
   final String country;
   final String governorate;
   final String city;
+  final String? district;
+  final String? street;
+  final String? buildingNumber;
   final String address;
   final double latitude;
   final double longitude;
@@ -55,9 +61,73 @@ class PropertyLocationRequest {
     'country': country,
     'governorate': governorate,
     'city': city,
+    if (district != null) 'district': district,
+    if (street != null) 'street': street,
+    if (buildingNumber != null) 'buildingNumber': buildingNumber,
     'address': address,
     'latitude': latitude,
     'longitude': longitude,
+  };
+}
+
+class UpdatePropertyRequest {
+  const UpdatePropertyRequest({
+    required this.title,
+    required this.description,
+    required this.beds,
+    required this.rooms,
+    required this.guests,
+    required this.bathrooms,
+    required this.nightlyPrice,
+    required this.location,
+    this.amenityIds,
+  });
+
+  final String title;
+  final String description;
+  final int beds;
+  final int rooms;
+  final int guests;
+  final int bathrooms;
+  final double nightlyPrice;
+  final PropertyLocationRequest location;
+  final List<String>? amenityIds;
+
+  Map<String, dynamic> toJson() => {
+    'title': title,
+    'description': description,
+    'beds': beds,
+    'rooms': rooms,
+    'guests': guests,
+    'bathrooms': bathrooms,
+    'nightlyPrice': nightlyPrice,
+    'location': location.toJson(),
+    if (amenityIds != null) 'amenityIds': amenityIds,
+  };
+}
+
+class PropertyImageOrderRequest {
+  const PropertyImageOrderRequest({
+    required this.imageId,
+    required this.displayOrder,
+  });
+
+  final String imageId;
+  final int displayOrder;
+
+  Map<String, dynamic> toJson() => {
+    'imageId': imageId,
+    'displayOrder': displayOrder,
+  };
+}
+
+class ReorderPropertyImagesRequest {
+  const ReorderPropertyImagesRequest({required this.imageOrders});
+
+  final List<PropertyImageOrderRequest> imageOrders;
+
+  Map<String, dynamic> toJson() => {
+    'imageOrders': imageOrders.map((order) => order.toJson()).toList(),
   };
 }
 

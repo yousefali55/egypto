@@ -1,8 +1,10 @@
 import 'package:egypto/core/di/dependency_injection.dart';
 import 'package:egypto/core/networking/api_constants.dart';
 import 'package:egypto/core/theming/app_colors.dart';
+import 'package:egypto/core/widgets/egypto_loading.dart';
 import 'package:egypto/features/host_properties/data/models/host_properties_page.dart';
 import 'package:egypto/features/host_properties/presentation/cubit/host_properties_cubit.dart';
+import 'package:egypto/features/host_properties/screens/host_property_management_screen.dart';
 import 'package:egypto/generated/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -33,7 +35,7 @@ class _HostPropertiesView extends StatelessWidget {
         child: BlocBuilder<HostPropertiesCubit, HostPropertiesState>(
           builder: (context, state) => switch (state) {
             HostPropertiesInitial() || HostPropertiesLoading() => const Center(
-              child: CircularProgressIndicator(),
+              child: EgyptoLoadingScreen(),
             ),
             HostPropertiesFailure() => _LoadError(
               message: strings.propertiesLoadError,
@@ -47,7 +49,7 @@ class _HostPropertiesView extends StatelessWidget {
             ) =>
               page.items.isEmpty
                   ? Center(child: Text(strings.noHostProperties))
-                  : RefreshIndicator(
+                  : EgyptoRefreshIndicator(
                       onRefresh: () =>
                           context.read<HostPropertiesCubit>().loadFirstPage(),
                       child: ListView.separated(
@@ -59,11 +61,21 @@ class _HostPropertiesView extends StatelessWidget {
                           if (index < page.items.length) {
                             return _HostPropertyTile(
                               property: page.items[index],
+                              onManage: () => Navigator.of(context).push<void>(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => HostPropertyManagementScreen(
+                                    propertyId: page.items[index].id,
+                                  ),
+                                ),
+                              ),
                             );
                           }
                           if (isLoadingMore) {
                             return const Center(
-                              child: CircularProgressIndicator(),
+                              child: EgyptoLoadingIndicator(
+                                size: 10,
+                                spacing: 5,
+                              ),
                             );
                           }
                           if (loadMoreError != null) {
@@ -94,9 +106,10 @@ class _HostPropertiesView extends StatelessWidget {
 }
 
 class _HostPropertyTile extends StatelessWidget {
-  const _HostPropertyTile({required this.property});
+  const _HostPropertyTile({required this.property, required this.onManage});
 
   final HostProperty property;
+  final VoidCallback onManage;
 
   @override
   Widget build(BuildContext context) {
@@ -187,6 +200,11 @@ class _HostPropertyTile extends StatelessWidget {
                         ),
                       ),
                     ),
+                  ),
+                  IconButton(
+                    onPressed: onManage,
+                    tooltip: S.of(context).manageHostPropertyTitle,
+                    icon: const Icon(Icons.edit_outlined),
                   ),
                 ],
               ),

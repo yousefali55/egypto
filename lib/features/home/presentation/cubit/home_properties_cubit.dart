@@ -15,9 +15,15 @@ final class HomePropertiesFailure extends HomePropertiesState {
 }
 
 final class HomePropertiesLoaded extends HomePropertiesState {
-  HomePropertiesLoaded(this.page);
+  HomePropertiesLoaded(
+    this.page, {
+    this.isLoadingMore = false,
+    this.loadMoreFailed = false,
+  });
 
   final SearchPropertiesPage page;
+  final bool isLoadingMore;
+  final bool loadMoreFailed;
 }
 
 class HomePropertiesCubit extends Cubit<HomePropertiesState> {
@@ -27,7 +33,8 @@ class HomePropertiesCubit extends Cubit<HomePropertiesState> {
   SearchPropertiesFilters _currentFilters = const SearchPropertiesFilters();
   SearchPropertiesFilters? _activeFilters;
   int _requestId = 0;
-  bool _loading = false;
+  bool _loadingFirstPage = false;
+  bool _loadingMore = false;
 
   SearchPropertiesFilters get currentFilters => _currentFilters;
 
@@ -38,10 +45,64 @@ class HomePropertiesCubit extends Cubit<HomePropertiesState> {
     return _fetch(filters);
   }
 
-  Future<void> _fetch(SearchPropertiesFilters filters) async {
-    if (_loading && filters == _activeFilters) return;
+  Future<void> loadNextPage() async {
+    final currentState = state;
+    if (currentState is! HomePropertiesLoaded ||
+        !currentState.page.hasNextPage ||
+        _loadingFirstPage ||
+        _loadingMore) {
+      return;
+    }
+
     final requestId = ++_requestId;
-    _loading = true;
+    final filters = _currentFilters;
+    _activeFilters = filters;
+    _loadingMore = true;
+    emit(HomePropertiesLoaded(currentState.page, isLoadingMore: true));
+    try {
+      final nextPage = await _repository.searchProperties(
+        filters: filters,
+        pageNumber: currentState.page.pageNumber + 1,
+        pageSize: 20,
+      );
+      if (!isClosed && requestId == _requestId) {
+        final latestState = state;
+        if (latestState is HomePropertiesLoaded) {
+          final existingIds = currentState.page.items
+              .map((property) => property.id)
+              .where((id) => id.isNotEmpty)
+              .toSet();
+          final newItems = nextPage.items.where(
+            (property) => property.id.isEmpty || existingIds.add(property.id),
+          );
+          emit(
+            HomePropertiesLoaded(
+              SearchPropertiesPage(
+                items: [...currentState.page.items, ...newItems],
+                pageNumber: nextPage.pageNumber,
+                totalPages: nextPage.totalPages,
+                totalCount: nextPage.totalCount,
+                hasPreviousPage: nextPage.hasPreviousPage,
+                hasNextPage: nextPage.hasNextPage,
+              ),
+            ),
+          );
+        }
+      }
+    } on Object {
+      if (!isClosed && requestId == _requestId) {
+        emit(HomePropertiesLoaded(currentState.page, loadMoreFailed: true));
+      }
+    } finally {
+      if (requestId == _requestId) _loadingMore = false;
+    }
+  }
+
+  Future<void> _fetch(SearchPropertiesFilters filters) async {
+    if (_loadingFirstPage && filters == _activeFilters) return;
+    final requestId = ++_requestId;
+    _loadingFirstPage = true;
+    _loadingMore = false;
     _activeFilters = filters;
     emit(HomePropertiesLoading());
     try {
@@ -58,7 +119,7 @@ class HomePropertiesCubit extends Cubit<HomePropertiesState> {
         emit(HomePropertiesFailure('Unable to load properties.'));
       }
     } finally {
-      if (requestId == _requestId) _loading = false;
+      if (requestId == _requestId) _loadingFirstPage = false;
     }
   }
 }

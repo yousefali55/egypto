@@ -1,5 +1,6 @@
 import 'package:egypto/core/theming/app_colors.dart';
-import 'package:egypto/core/networking/api_error_handler.dart';
+import 'package:egypto/core/networking/api_error_localizer.dart';
+import 'package:egypto/core/widgets/egypto_loading.dart';
 import 'package:egypto/features/my_account/presentation/phone_number/edit_phone_cubit.dart';
 import 'package:egypto/features/my_account/presentation/phone_number/egyptian_phone_number.dart';
 import 'package:egypto/generated/l10n.dart';
@@ -198,7 +199,7 @@ class _EditPhoneNumberScreenState extends State<EditPhoneNumberScreen> {
                           return Padding(
                             padding: EdgeInsets.only(top: 14.h),
                             child: Text(
-                              _errorMessage(context, state.errorType),
+                              state.exception.localizedMessage(context),
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 color: colors.error,
@@ -241,13 +242,10 @@ class _EditPhoneNumberScreenState extends State<EditPhoneNumberScreen> {
                                 ),
                               ),
                               child: isLoading
-                                  ? SizedBox(
-                                      width: 22.r,
-                                      height: 22.r,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2.4,
-                                        color: colors.onPrimary,
-                                      ),
+                                  ? EgyptoLoadingIndicator(
+                                      size: 7,
+                                      spacing: 3,
+                                      color: colors.onPrimary,
                                     )
                                   : Text(
                                       S.of(context).savePhoneNumber,
@@ -269,20 +267,6 @@ class _EditPhoneNumberScreenState extends State<EditPhoneNumberScreen> {
         ),
       ),
     );
-  }
-
-  String _errorMessage(BuildContext context, AppErrorType errorType) {
-    final strings = S.of(context);
-    return switch (errorType) {
-      AppErrorType.validation => strings.phoneUpdateValidationError,
-      AppErrorType.profileUnavailable => strings.phoneProfileUnavailable,
-      AppErrorType.network ||
-      AppErrorType.timeout => strings.phoneUpdateNetworkError,
-      AppErrorType.unauthorized ||
-      AppErrorType.forbidden => strings.phoneUpdateAuthError,
-      AppErrorType.server => strings.phoneUpdateServerError,
-      _ => strings.phoneUpdateGenericError,
-    };
   }
 }
 

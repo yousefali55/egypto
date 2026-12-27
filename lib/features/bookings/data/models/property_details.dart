@@ -8,6 +8,7 @@ class PropertyDetails {
     this.nightlyPrice,
     this.guests,
     this.coverImageUrl,
+    this.hostId,
   });
 
   final String id;
@@ -18,6 +19,7 @@ class PropertyDetails {
   final double? nightlyPrice;
   final int? guests;
   final String? coverImageUrl;
+  final String? hostId;
 
   factory PropertyDetails.fromJson(Map<String, dynamic> value) {
     final json = value['property'] is Map
@@ -28,6 +30,9 @@ class PropertyDetails {
         : const <String, dynamic>{};
     final price = json['nightlyPrice'];
     final capacity = json['guests'];
+    final host = json['host'] is Map
+        ? Map<String, dynamic>.from(json['host'] as Map)
+        : const <String, dynamic>{};
     return PropertyDetails(
       id: json['id']?.toString() ?? '',
       title: json['title']?.toString() ?? '',
@@ -37,6 +42,7 @@ class PropertyDetails {
       nightlyPrice: price is num ? price.toDouble() : null,
       guests: capacity is num ? capacity.toInt() : null,
       coverImageUrl: (json['coverImageUrl'] ?? json['imageUrl'])?.toString(),
+      hostId: (json['hostId'] ?? host['id'])?.toString(),
     );
   }
 }

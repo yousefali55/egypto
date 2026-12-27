@@ -1,8 +1,11 @@
 import 'package:egypto/core/di/dependency_injection.dart';
-import 'package:egypto/core/networking/api_error_handler.dart';
 import 'package:egypto/core/theming/app_colors.dart';
+import 'package:egypto/core/widgets/egypto_loading.dart';
 import 'package:egypto/features/bookings/data/models/booking_models.dart';
+import 'package:egypto/features/bookings/presentation/booking_status_label.dart';
+import 'package:egypto/features/bookings/presentation/booking_error_localizer.dart';
 import 'package:egypto/features/bookings/presentation/cubit/guest_booking_cubit.dart';
+import 'package:egypto/features/bookings/presentation/payment_status_label.dart';
 import 'package:egypto/features/bookings/presentation/screens/payment_receipt_screen.dart';
 import 'package:egypto/features/my_account/data/models/user_profile_model.dart';
 import 'package:egypto/generated/l10n.dart';
@@ -43,7 +46,7 @@ class _GuestBookingsView extends StatelessWidget {
         child: BlocBuilder<GuestBookingsCubit, GuestBookingsState>(
           builder: (context, state) => switch (state) {
             GuestBookingsLoading() => const Center(
-              child: CircularProgressIndicator(),
+              child: EgyptoLoadingScreen(),
             ),
             GuestBookingsFailure(:final error) => _BookingsLoadError(
               message: _errorMessage(context, error),
@@ -56,7 +59,7 @@ class _GuestBookingsView extends StatelessWidget {
             ) =>
               page.items.isEmpty
                   ? Center(child: Text(strings.noGuestBookings))
-                  : RefreshIndicator(
+                  : EgyptoRefreshIndicator(
                       onRefresh: () =>
                           context.read<GuestBookingsCubit>().loadFirstPage(),
                       child: ListView.separated(
@@ -95,7 +98,10 @@ class _GuestBookingsView extends StatelessWidget {
                           }
                           if (isLoadingMore) {
                             return const Center(
-                              child: CircularProgressIndicator(),
+                              child: EgyptoLoadingIndicator(
+                                size: 10,
+                                spacing: 5,
+                              ),
                             );
                           }
                           return Center(
@@ -218,17 +224,24 @@ class BookingDetailScreen extends StatelessWidget {
             body: SafeArea(
               child: BlocBuilder<BookingDetailsCubit, BookingDetailsState>(
                 builder: (context, state) => switch (state) {
-                  BookingDetailsLoading() => const Center(
-                    child: CircularProgressIndicator(),
-                  ),
+                  BookingDetailsLoading() => const EgyptoLoadingScreen(),
                   BookingDetailsFailure(:final error) => _BookingsLoadError(
                     message: _errorMessage(context, error),
                     onRetry: () =>
                         context.read<BookingDetailsCubit>().load(bookingId),
                   ),
-                  BookingDetailsLoaded(:final booking) => _BookingDetailContent(
-                    booking: booking,
-                  ),
+                  BookingDetailsLoaded(
+                    :final booking,
+                    :final disputeSubmitting,
+                    :final disputeSubmitted,
+                    :final disputeError,
+                  ) =>
+                    _BookingDetailContent(
+                      booking: booking,
+                      disputeSubmitting: disputeSubmitting,
+                      disputeSubmitted: disputeSubmitted,
+                      disputeError: disputeError,
+                    ),
                 },
               ),
             ),
@@ -237,9 +250,17 @@ class BookingDetailScreen extends StatelessWidget {
 }
 
 class _BookingDetailContent extends StatelessWidget {
-  const _BookingDetailContent({required this.booking});
+  const _BookingDetailContent({
+    required this.booking,
+    required this.disputeSubmitting,
+    required this.disputeSubmitted,
+    required this.disputeError,
+  });
 
   final BookingDetails booking;
+  final bool disputeSubmitting;
+  final bool disputeSubmitted;
+  final Object? disputeError;
 
   @override
   Widget build(BuildContext context) {
@@ -285,10 +306,24 @@ class _BookingDetailContent extends StatelessWidget {
                   strings.bookingStatusLabel,
                   _bookingStatus(context, booking.status),
                 ),
+                if (booking.status?.trim().toLowerCase() == 'rejected' &&
+                    booking.rejectionReason?.trim().isNotEmpty == true)
+                  _BookingValueRow(
+                    strings.bookingRejectionReason,
+                    booking.rejectionReason!.trim(),
+                  ),
                 _BookingValueRow(
                   strings.paymentStatusLabel,
-                  _paymentStatus(context, booking.paymentStatus),
+                  paymentStatusLabel(
+                    strings,
+                    booking.paymentReceiptStatus ?? booking.paymentStatus,
+                  ),
                 ),
+                if (booking.paymentRejectionReason?.trim().isNotEmpty == true)
+                  _BookingValueRow(
+                    strings.bookingPaymentRejectionReason,
+                    booking.paymentRejectionReason!.trim(),
+                  ),
                 if (booking.createdAt != null)
                   _BookingValueRow(
                     strings.bookingCreatedAt,
@@ -352,8 +387,7 @@ class _BookingDetailContent extends StatelessWidget {
           ),
         ),
         SizedBox(height: 12.h),
-        if (!(_receiptSubmitted(booking) &&
-            booking.resubmissionAllowed != true))
+        if (isPaymentReceiptUploadEligible(booking))
           FilledButton.icon(
             onPressed: () => Navigator.of(context).push<void>(
               MaterialPageRoute<void>(
@@ -364,11 +398,109 @@ class _BookingDetailContent extends StatelessWidget {
               ),
             ),
             icon: const Icon(Icons.receipt_long_rounded),
-            label: Text(S.of(context).paymentUploadButton),
+            label: Text(S.of(context).completePayment),
           ),
+        if (isPaymentReceiptAwaitingReview(booking))
+          Text(
+            S.of(context).paymentReceiptSubmitted,
+            textAlign: TextAlign.center,
+          )
+        else if (isPaymentWindowExpired(booking))
+          Text(
+            S.of(context).paymentExpired,
+            textAlign: TextAlign.center,
+          )
+        else if (booking.status?.trim().toLowerCase() == 'awaitingpayment' &&
+            !isPaymentReceiptUploadEligible(booking))
+          Text(
+            booking.receiptAttempts != null && booking.receiptAttempts! >= 2
+                ? S.of(context).paymentReceiptAttemptsRemaining(0)
+                : S.of(context).paymentReceiptNotEligibleError,
+            textAlign: TextAlign.center,
+          ),
+        SizedBox(height: 10.h),
+        if (disputeSubmitted)
+          ListTile(
+            leading: const Icon(Icons.check_circle_outline_rounded),
+            title: Text(strings.disputeSubmitted),
+          )
+        else
+          OutlinedButton.icon(
+            onPressed: disputeSubmitting
+                ? null
+                : () => _openDisputeDialog(context, booking.id),
+            icon: disputeSubmitting
+                ? SizedBox(
+                    width: 18.w,
+                    height: 18.w,
+                    child: const CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.report_problem_outlined),
+            label: Text(strings.raiseDispute),
+          ),
+        if (disputeError != null) ...[
+          SizedBox(height: 6.h),
+          Text(
+            _errorMessage(context, disputeError!),
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
+        ],
       ],
     );
   }
+}
+
+Future<void> _openDisputeDialog(BuildContext context, String bookingId) async {
+  final controller = TextEditingController();
+  final reason = await showDialog<String>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: Text(S.of(dialogContext).disputeDialogTitle),
+      content: TextField(
+        controller: controller,
+        autofocus: true,
+        minLines: 2,
+        maxLines: 5,
+        decoration: InputDecoration(
+          labelText: S.of(dialogContext).raiseDisputeReason,
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext),
+          child: Text(S.of(dialogContext).cancel),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(dialogContext, controller.text),
+          child: Text(S.of(dialogContext).raiseDispute),
+        ),
+      ],
+    ),
+  );
+  controller.dispose();
+  if (!context.mounted || reason == null) return;
+  if (reason.trim().isEmpty) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(S.of(context).disputeRequired)));
+    return;
+  }
+  final cubit = context.read<BookingDetailsCubit>();
+  final submitted = await cubit.raiseDispute(
+    bookingId: bookingId,
+    reason: reason,
+  );
+  if (!context.mounted || submitted) return;
+  final state = cubit.state;
+  final error = state is BookingDetailsLoaded ? state.disputeError : null;
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      content: Text(
+        error == null
+            ? S.of(context).bookingGenericError
+            : _errorMessage(context, error),
+      ),
+    ),
+  );
 }
 
 class _BookingValueRow extends StatelessWidget {
@@ -459,46 +591,8 @@ String _money(BuildContext context, double value) => intl.NumberFormat(
 ).format(value);
 
 String _bookingStatus(BuildContext context, String? status) =>
-    switch (status?.toLowerCase()) {
-      'pending' => S.of(context).bookingPending,
-      'confirmed' => S.of(context).bookingConfirmed,
-      'rejected' => S.of(context).bookingRejected,
-      _ => status ?? S.of(context).notAvailable,
-    };
-
-String _paymentStatus(BuildContext context, String? status) =>
-    switch (status?.toLowerCase()) {
-      'held' => S.of(context).paymentHeld,
-      'refunded' => S.of(context).paymentRefunded,
-      _ => status ?? S.of(context).notAvailable,
-    };
-
-bool _receiptSubmitted(BookingDetails booking) {
-  if (booking.paymentReceiptSubmitted == true) return true;
-  final status = booking.paymentReceiptStatus?.trim().toLowerCase();
-  return status != null &&
-      {'submitted', 'pending', 'pendingreview', 'waitingreview', 'underreview'}
-          .contains(status);
-}
+    bookingStatusLabel(S.of(context), status);
 
 String _errorMessage(BuildContext context, Object error) {
-  final strings = S.of(context);
-  if (error is BookingApiException) {
-    return switch (error.statusCode) {
-      403 => strings.bookingUnauthorized,
-      404 => strings.bookingNotFound,
-      _ => strings.bookingGenericError,
-    };
-  }
-  if (error is AppException) {
-    return switch (error.errorType) {
-      AppErrorType.network ||
-      AppErrorType.timeout => strings.bookingNetworkError,
-      AppErrorType.unauthorized => strings.bookingUnauthorized,
-      AppErrorType.forbidden => strings.bookingUnauthorized,
-      AppErrorType.notFound => strings.bookingNotFound,
-      _ => strings.bookingGenericError,
-    };
-  }
-  return strings.bookingGenericError;
+  return bookingErrorMessage(context, error);
 }

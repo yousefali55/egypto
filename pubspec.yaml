@@ -46,6 +46,8 @@ dependencies:
   get_it: ^9.3.0
   google_fonts: ^8.2.1
   image_picker: ^1.2.4
+  image_picker_android: ^0.8.13+25
+  image_picker_platform_interface: ^2.11.2
   intl: any
   intl_utils: ^2.8.16
   http_parser: ^4.1.2
@@ -57,6 +59,7 @@ dependencies:
   retrofit_generator: ^10.2.11
   shared_preferences: ^2.5.5
   skeletonizer: ^3.0.0
+  file_picker: ^13.6.3
 dev_dependencies:
   flutter_launcher_icons: "^0.14.4"
   flutter_lints: ^6.0.0

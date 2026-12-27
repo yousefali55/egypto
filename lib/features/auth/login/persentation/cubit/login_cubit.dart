@@ -14,8 +14,24 @@ class LoginCubit extends Cubit<LoginState> {
   final TextEditingController passwordController = TextEditingController();
   final LoginRepo loginRepo;
   final TokenStorage tokenStorage;
+  bool _loginInFlight = false;
 
   Future<void> login() async {
+    if (_loginInFlight) return;
+    if (emailController.text.trim().isEmpty ||
+        passwordController.text.isEmpty) {
+      emit(
+        LoginFailure(
+          exception: const AppException(
+            errorType: AppErrorType.validation,
+            message: 'Required fields are missing.',
+            code: AppErrorCode.missingRequiredFields,
+          ),
+        ),
+      );
+      return;
+    }
+    _loginInFlight = true;
     emit(LoginLoading());
     final request = LoginRequestModel(
       email: emailController.text,
@@ -38,9 +54,12 @@ class LoginCubit extends Cubit<LoginState> {
           exception: AppException(
             errorType: AppErrorType.unknown,
             message: 'Something went wrong. Please try again.',
+            code: AppErrorCode.unknown,
           ),
         ),
       );
+    } finally {
+      _loginInFlight = false;
     }
   }
 

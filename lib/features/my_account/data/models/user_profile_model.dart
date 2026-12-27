@@ -10,6 +10,7 @@ class UserProfileModel {
     required this.lastName,
     required this.email,
     this.phone,
+    this.instapayIdentifier,
     this.isHost = false,
     this.isAdmin = false,
     this.identityVerificationStatus,
@@ -21,6 +22,7 @@ class UserProfileModel {
   final String lastName;
   final String email;
   final String? phone;
+  final String? instapayIdentifier;
   final bool isHost;
   final bool isAdmin;
   final String? identityVerificationStatus;

@@ -79,10 +79,7 @@ class IdentityVerificationCubit extends Cubit<IdentityVerificationState> {
   final MyAccountRepo _repository;
   final IdentityImagePicker _imagePicker;
 
-  Future<void> chooseImage(
-    IdentityImageSlot slot,
-    ImageSource source,
-  ) async {
+  Future<void> chooseImage(IdentityImageSlot slot, ImageSource source) async {
     if (state.stage == IdentityVerificationStage.submitting ||
         state.stage == IdentityVerificationStage.submitted) {
       return;
@@ -167,7 +164,8 @@ class IdentityVerificationCubit extends Cubit<IdentityVerificationState> {
     if (state.stage != IdentityVerificationStage.editing ||
         index < 0 ||
         index > 3 ||
-        (index < 3 && !state.images.containsKey(IdentityImageSlot.values[index]))) {
+        (index < 3 &&
+            !state.images.containsKey(IdentityImageSlot.values[index]))) {
       return;
     }
     emit(state.copyWith(currentStep: index, clearError: true));
@@ -203,11 +201,7 @@ class IdentityVerificationCubit extends Cubit<IdentityVerificationState> {
         ),
         onSendProgress: (sent, total) {
           if (!isClosed && total > 0) {
-            emit(
-              state.copyWith(
-                progress: (sent / total).clamp(0.0, 1.0),
-              ),
-            );
+            emit(state.copyWith(progress: (sent / total).clamp(0.0, 1.0)));
           }
         },
       );
@@ -241,10 +235,10 @@ class IdentityVerificationCubit extends Cubit<IdentityVerificationState> {
 
   IdentityVerificationError _mapError(AppErrorType type) {
     return switch (type) {
-      AppErrorType.network || AppErrorType.timeout =>
-        IdentityVerificationError.network,
-      AppErrorType.unauthorized || AppErrorType.forbidden =>
-        IdentityVerificationError.unauthorized,
+      AppErrorType.network ||
+      AppErrorType.timeout => IdentityVerificationError.network,
+      AppErrorType.unauthorized ||
+      AppErrorType.forbidden => IdentityVerificationError.unauthorized,
       AppErrorType.validation => IdentityVerificationError.validation,
       AppErrorType.server => IdentityVerificationError.server,
       AppErrorType.invalidUpload => IdentityVerificationError.imageUnavailable,

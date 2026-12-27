@@ -4,6 +4,10 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:egypto/core/networking/api_constants.dart';
 import 'package:egypto/core/networking/api_service.dart';
+import 'package:egypto/features/bookings/data/models/booking_models.dart';
+import 'package:egypto/features/bookings/data/models/payment_receipt_error.dart';
+import 'package:egypto/features/bookings/data/models/payment_receipt_file.dart';
+import 'package:egypto/features/bookings/data/models/property_details.dart';
 import 'package:egypto/features/bookings/data/repository/booking_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -11,31 +15,31 @@ void main() {
   const bookingId = 'booking-uuid-123';
   const propertyId = 'b2222222-2222-2222-2222-222222222222';
   final requests = <RequestOptions>[];
+  final requestBodies = <Uint8List>[];
+  var responseStatus = 200;
+  Object? responseBody;
   late ApiService service;
 
   setUp(() {
     requests.clear();
+    requestBodies.clear();
+    responseStatus = 200;
+    responseBody = null;
     final dio = Dio(BaseOptions(baseUrl: 'https://test.invalid/api/v1/'))
       ..httpClientAdapter = _CallbackAdapter((options) async {
         requests.add(options);
         final response = switch (options.path) {
           'bookings' when options.method == 'POST' => {
-            'id': bookingId,
+            'bookingId': bookingId,
             'propertyId': propertyId,
-            'propertyTitle': 'Downtown Apartment',
+            'status': 'AwaitingPayment',
             'checkInDate': '2026-11-10',
             'checkOutDate': '2026-11-15',
-            'status': 'Pending',
-            'financialSnapshot': {
-              'nightlyPrice': 150.0,
-              'numberOfNights': 5,
-              'grossAmount': 750.0,
-              'serviceFee': 75.0,
-              'hostAmount': 675.0,
-            },
-            'paymentStatus': 'Held',
-            'createdAt': '2026-10-25T10:00:00Z',
-            'expiresAt': '2026-10-26T10:00:00Z',
+            'grossAmount': 750.0,
+            'paymentMethod': 'Instapay',
+            'instapayUsername': 'egypto',
+            'paymentWindowExpiresAt': '2026-10-26T10:00:00Z',
+            'qrCodeUrl': null,
           },
           'bookings' => _page(
             items: [
@@ -44,7 +48,7 @@ void main() {
                 'propertyTitle': 'Downtown Apartment',
                 'checkInDate': '2026-11-10',
                 'checkOutDate': '2026-11-15',
-                'status': 'Pending',
+                'status': 'AwaitingPayment',
                 'grossAmount': 750.0,
                 'createdAt': '2026-10-25T10:00:00Z',
               },
@@ -52,14 +56,13 @@ void main() {
           ),
           'bookings/$bookingId' => {
             'id': bookingId,
-            'property': {
-              'id': propertyId,
-              'title': 'Downtown Apartment',
-              'address': '15 Street 1, Zamalek, Cairo',
-            },
+            'propertyId': propertyId,
+            'propertyTitle': 'Downtown Apartment',
+            'propertyCity': 'Cairo',
+            'propertyAddress': '15 Street 1, Zamalek, Cairo',
             'checkInDate': '2026-11-10',
             'checkOutDate': '2026-11-15',
-            'status': 'Pending',
+            'status': 'AwaitingPayment',
             'financialSnapshot': {
               'nightlyPrice': 150.0,
               'numberOfNights': 5,
@@ -68,6 +71,10 @@ void main() {
               'hostAmount': 675.0,
             },
             'paymentStatus': 'Held',
+            'instapayLink': 'https://ipn.eg/smoke',
+            'paymentRejectionReason': null,
+            'receiptAttempts': 0,
+            'collectionStatus': 'AwaitingReceipt',
             'createdAt': '2026-10-25T10:00:00Z',
             'decidedAt': null,
           },
@@ -80,8 +87,11 @@ void main() {
                 'checkInDate': '2026-11-10',
                 'checkOutDate': '2026-11-15',
                 'grossAmount': 750.0,
+                'financialSnapshot': {
+                  'grossAmount': 750.0,
+                  'numberOfNights': 5,
+                },
                 'createdAt': '2026-10-25T10:00:00Z',
-                'hoursRemaining': 18.5,
               },
             ],
           ),
@@ -95,20 +105,20 @@ void main() {
           'host/bookings/$bookingId/reject' => {
             'id': bookingId,
             'status': 'Rejected',
-            'paymentStatus': 'Refunded',
+            'paymentStatus': 'Held',
             'decidedAt': '2026-10-25T12:00:00Z',
             'message': 'Booking rejected.',
           },
           _ => <String, dynamic>{},
         };
         return ResponseBody.fromString(
-          jsonEncode(response),
-          200,
+          jsonEncode(responseBody ?? response),
+          responseStatus,
           headers: {
             Headers.contentTypeHeader: [Headers.jsonContentType],
           },
         );
-      });
+      }, requestBodies);
     service = ApiService(dio);
   });
 
@@ -119,25 +129,52 @@ void main() {
       checkOutDate: DateTime(2026, 11, 10, 0, 15),
     );
 
-    expect(requests.single.method, 'POST');
-    expect(requests.single.path, ApiConstants.bookings);
-    expect(requests.single.contentType, Headers.jsonContentType);
-    expect(requests.single.data, {
+    expect(requests.first.method, 'POST');
+    expect(requests.first.path, ApiConstants.bookings);
+    expect(requests.first.contentType, Headers.jsonContentType);
+    expect(requests.first.data, {
       'propertyId': propertyId,
       'checkInDate': '2026-11-04',
       'checkOutDate': '2026-11-10',
     });
     expect(
-      jsonEncode(requests.single.data),
+      jsonEncode(requests.first.data),
       '{"propertyId":"$propertyId","checkInDate":"2026-11-04","checkOutDate":"2026-11-10"}',
     );
     expect(
-      (requests.single.data as Map).keys,
+      (requests.first.data as Map).keys,
       unorderedEquals(['propertyId', 'checkInDate', 'checkOutDate']),
     );
     expect(booking.financialSnapshot.grossAmount, 750);
     expect(booking.financialSnapshot.serviceFee, 75);
+    expect(booking.status, 'AwaitingPayment');
+    expect(booking.expiresAt, DateTime.parse('2026-10-26T10:00:00Z'));
     expect(booking.paymentStatus, 'Held');
+    expect(requests[1].method, 'GET');
+    expect(requests[1].path, 'bookings/$bookingId');
+  });
+
+  test('create booking preserves DatesUnavailable 409 details', () async {
+    responseStatus = 409;
+    responseBody = {
+      'type': 'about:blank',
+      'title': 'DatesUnavailable',
+      'status': 409,
+      'detail': 'The selected dates are no longer available.',
+    };
+
+    await expectLater(
+      BookingRepository(service).createBooking(
+        propertyId: propertyId,
+        checkInDate: DateTime(2026, 11, 4),
+        checkOutDate: DateTime(2026, 11, 10),
+      ),
+      throwsA(
+        isA<BookingApiException>()
+            .having((error) => error.code, 'code', 'DatesUnavailable')
+            .having((error) => error.statusCode, 'statusCode', 409),
+      ),
+    );
   });
 
   test('guest history and detail requests use documented contracts', () async {
@@ -153,7 +190,56 @@ void main() {
     expect(requests[1].path, 'bookings/$bookingId');
     expect(detail.propertyTitle, 'Downtown Apartment');
     expect(detail.propertyAddress, '15 Street 1, Zamalek, Cairo');
+    expect(detail.instapayLink, 'https://ipn.eg/smoke');
+    expect(detail.expiresAt, isNull);
     expect(detail.financialSnapshot.hostAmount, 675);
+    expect(detail.paymentReceiptStatus, 'AwaitingReceipt');
+  });
+
+  test('booking details keep receipt review state distinct from rejection', () {
+    final booking = BookingDetails.fromJson({
+      'id': bookingId,
+      'propertyId': propertyId,
+      'propertyTitle': 'Downtown Apartment',
+      'status':       'AwaitingPayment',
+      'collectionStatus': 'Rejected',
+      'paymentRejectionReason': 'Receipt is unreadable.',
+      'receiptAttempts': 1,
+    });
+
+    expect(booking.paymentReceiptStatus, 'Rejected');
+    expect(booking.paymentRejectionReason, 'Receipt is unreadable.');
+    expect(booking.paymentReceiptSubmitted, isNull);
+    expect(booking.receiptAttempts, 1);
+
+    final declined = BookingDetails.fromJson({
+      'id': bookingId,
+      'propertyId': propertyId,
+      'propertyTitle': 'Downtown Apartment',
+      'status': 'Rejected',
+      'rejectionReason': 'Host declined the booking.',
+    });
+    expect(declined.rejectionReason, 'Host declined the booking.');
+    expect(declined.paymentRejectionReason, isNull);
+  });
+
+  test('property details read both supported host ID response shapes', () {
+    expect(
+      PropertyDetails.fromJson({
+        'id': propertyId,
+        'title': 'Downtown Apartment',
+        'hostId': 'host-1',
+      }).hostId,
+      'host-1',
+    );
+    expect(
+      PropertyDetails.fromJson({
+        'id': propertyId,
+        'title': 'Downtown Apartment',
+        'host': {'id': 'host-2'},
+      }).hostId,
+      'host-2',
+    );
   });
 
   test(
@@ -167,7 +253,8 @@ void main() {
         'pageNumber': 1,
         'pageSize': 20,
       });
-      expect(page.items.single.hoursRemaining, 18.5);
+      expect(page.items.single.grossAmount, 750);
+      expect(page.items.single.numberOfNights, 5);
     },
   );
 
@@ -182,7 +269,75 @@ void main() {
     expect(accepted.status, 'Confirmed');
     expect(accepted.paymentStatus, 'Held');
     expect(rejected.status, 'Rejected');
-    expect(rejected.paymentStatus, 'Refunded');
+    expect(rejected.paymentStatus, 'Held');
+  });
+
+  test('receipt upload uses the documented multipart file field', () async {
+    final pngBytes = Uint8List.fromList([
+      0x89,
+      0x50,
+      0x4e,
+      0x47,
+      0x0d,
+      0x0a,
+      0x1a,
+      0x0a,
+      0x00,
+    ]);
+    await BookingRepository(service).submitPaymentReceipt(
+      bookingId: bookingId,
+      receipt: PaymentReceiptFile(
+        bytes: pngBytes,
+        fileName: 'receipt.png',
+        fileExtension: 'png',
+        mimeType: 'image/png',
+      ),
+    );
+
+    expect(requests.single.method, 'POST');
+    expect(requests.single.path, 'bookings/$bookingId/payment-receipt');
+    expect(
+      requests.single.contentType,
+      startsWith('multipart/form-data; boundary='),
+    );
+    final body = latin1.decode(requestBodies.single);
+    expect(body, contains('name="file"; filename="receipt.png"'));
+    expect(body, contains('content-type: image/png'));
+    expect(body, contains(latin1.decode(pngBytes)));
+  });
+
+  test('receipt upload maps documented HTTP failure categories', () async {
+    final receipt = PaymentReceiptFile(
+      bytes: Uint8List.fromList([0x89, 0x50, 0x4e, 0x47]),
+      fileName: 'receipt.png',
+      fileExtension: 'png',
+      mimeType: 'image/png',
+    );
+    final failures = {
+      400: PaymentReceiptFailure.validation,
+      401: PaymentReceiptFailure.unauthorized,
+      403: PaymentReceiptFailure.unauthorized,
+      404: PaymentReceiptFailure.notFound,
+      409: PaymentReceiptFailure.conflict,
+      413: PaymentReceiptFailure.payloadTooLarge,
+      415: PaymentReceiptFailure.unsupportedMediaType,
+      422: PaymentReceiptFailure.validation,
+      500: PaymentReceiptFailure.server,
+      503: PaymentReceiptFailure.server,
+    };
+
+    for (final entry in failures.entries) {
+      responseStatus = entry.key;
+      await expectLater(
+        BookingRepository(service)
+            .submitPaymentReceipt(bookingId: bookingId, receipt: receipt),
+        throwsA(
+          isA<PaymentReceiptException>()
+              .having((error) => error.failure, 'failure', entry.value)
+              .having((error) => error.statusCode, 'statusCode', entry.key),
+        ),
+      );
+    }
   });
 }
 
@@ -197,9 +352,10 @@ Map<String, dynamic> _page({required List<Map<String, dynamic>> items}) => {
 };
 
 class _CallbackAdapter implements HttpClientAdapter {
-  _CallbackAdapter(this.callback);
+  _CallbackAdapter(this.callback, this.requestBodies);
 
   final Future<ResponseBody> Function(RequestOptions) callback;
+  final List<Uint8List> requestBodies;
 
   @override
   Future<ResponseBody> fetch(
@@ -207,7 +363,13 @@ class _CallbackAdapter implements HttpClientAdapter {
     Stream<Uint8List>? requestStream,
     Future<void>? cancelFuture,
   ) async {
-    await requestStream?.drain<void>();
+    if (requestStream != null) {
+      final body = BytesBuilder();
+      await for (final chunk in requestStream) {
+        body.add(chunk);
+      }
+      requestBodies.add(body.takeBytes());
+    }
     return callback(options);
   }
 

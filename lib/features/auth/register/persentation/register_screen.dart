@@ -1,5 +1,7 @@
 import 'package:egypto/core/di/dependency_injection.dart';
 import 'package:egypto/core/theming/app_colors.dart';
+import 'package:egypto/core/networking/api_error_localizer.dart';
+import 'package:egypto/core/widgets/egypto_loading.dart';
 import 'package:egypto/features/auth/otp/persentaion/cubit/otp_cubit.dart';
 import 'package:egypto/features/auth/otp/persentaion/otp_screen.dart';
 import 'package:egypto/features/auth/register/persentation/cubit/register_cubit.dart';
@@ -60,7 +62,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   backgroundColor: AppColors.red,
-                  content: Text(state.exception.message),
+                  content: Text(state.exception.localizedMessage(context)),
                 ),
               );
             }
@@ -103,6 +105,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     controller: cubit.passwordController,
                     hintText: S.of(context).password,
                     obscureText: true,
+                    isPassword: true,
+                    textInputAction: TextInputAction.next,
+                    autofillHints: const [AutofillHints.newPassword],
                   ),
                   SizedBox(height: 10.h),
                   RoleDropdown(
@@ -120,7 +125,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   ),
                   SizedBox(height: 20.h),
                   state is RegisterLoading
-                      ? const CircularProgressIndicator()
+                      ? SizedBox(
+                          height: 60.h,
+                          child: const Center(
+                            child: EgyptoLoadingIndicator(size: 8, spacing: 4),
+                          ),
+                        )
                       : LoginOrRegisterButton(
                           buttonText: S.of(context).register,
                           onPressed: cubit.register,

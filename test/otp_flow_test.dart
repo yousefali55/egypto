@@ -9,6 +9,7 @@ import 'package:egypto/features/auth/otp/persentaion/cubit/otp_cubit.dart';
 import 'package:egypto/features/auth/otp/persentaion/otp_screen.dart';
 import 'package:egypto/generated/l10n.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -26,7 +27,7 @@ void main() {
       email: 'registered@example.test',
     );
 
-    await cubit.verify('123456');
+    await cubit.submitOtp('123456');
     expect(cubit.state, isA<OtpVerified>());
     await cubit.resend();
     expect(cubit.state, isA<OtpResent>());
@@ -61,9 +62,9 @@ void main() {
         email: 'registered@example.test',
       );
 
-      final firstVerify = cubit.verify('123456');
+      final firstVerify = cubit.submitOtp('123456');
       await requestStarted.future;
-      await cubit.verify('123456');
+      await cubit.submitOtp('123456');
       expect(requestCount, 1);
       response.complete(_jsonResponse(200, {'message': 'ok'}));
       await firstVerify;
@@ -108,7 +109,7 @@ void main() {
       email: 'registered@example.test',
     );
 
-    await cubit.verify('123456');
+    await cubit.submitOtp('123456');
 
     expect(cubit.state, isA<OtpVerificationFailure>());
     await cubit.close();
@@ -126,7 +127,7 @@ void main() {
       email: 'registered@example.test',
     );
 
-    await cubit.verify('abc123');
+    await cubit.submitOtp('abc123');
 
     expect(requestCount, 0);
     expect(cubit.state, isA<OtpInitial>());
@@ -194,6 +195,190 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('default countdown starts at 01:00 with resend disabled', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ScreenUtilInit(
+        designSize: const Size(428, 875),
+        child: MaterialApp(
+          localizationsDelegates: const [
+            S.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: S.delegate.supportedLocales,
+          home: Scaffold(
+            body: OtpCountdown(isResending: false, onResend: () {}),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('01:00'), findsOneWidget);
+    expect(find.text('Resend code'), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('successful resend restarts at 01:00', (tester) async {
+    var requestCount = 0;
+    final dio = Dio(BaseOptions(baseUrl: 'https://test.invalid/api/v1/'))
+      ..httpClientAdapter = _CallbackAdapter((_) async {
+        requestCount++;
+        return _jsonResponse(200, {'message': 'ok'});
+      });
+    final cubit = OtpCubit(
+      otpRepo: OtpRepo(ApiService(dio)),
+      email: 'resend@example.test',
+    );
+
+    await _pumpOtpScreen(tester, cubit);
+    expect(find.text('01:00'), findsOneWidget);
+    expect(find.text('Resend code'), findsNothing);
+
+    await tester.pump(const Duration(seconds: 60));
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.text('Resend code'), findsOneWidget);
+
+    await tester.tap(find.text('Resend code'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+
+    expect(requestCount, 1);
+    expect(find.text('01:00'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await cubit.close();
+  });
+
+  testWidgets('failed resend does not restart the countdown', (tester) async {
+    var requestCount = 0;
+    final dio = Dio(BaseOptions(baseUrl: 'https://test.invalid/api/v1/'))
+      ..httpClientAdapter = _CallbackAdapter((_) async {
+        requestCount++;
+        return _jsonResponse(503, {'detail': 'unavailable'});
+      });
+    final cubit = OtpCubit(
+      otpRepo: OtpRepo(ApiService(dio)),
+      email: 'resend@example.test',
+    );
+
+    await _pumpOtpScreen(tester, cubit);
+    await tester.pump(const Duration(seconds: 60));
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.text('Resend code'), findsOneWidget);
+
+    await tester.tap(find.text('Resend code'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+
+    expect(requestCount, 1);
+    expect(cubit.state, isA<OtpResendFailure>());
+    expect(find.text('01:00'), findsNothing);
+    expect(find.text('Resend code'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await cubit.close();
+  });
+
+  testWidgets('registration OTP screen does not auto-resend', (tester) async {
+    var requestCount = 0;
+    final dio = Dio(BaseOptions(baseUrl: 'https://test.invalid/api/v1/'))
+      ..httpClientAdapter = _CallbackAdapter((_) async {
+        requestCount++;
+        return _jsonResponse(200, {'message': 'ok'});
+      });
+    final cubit = OtpCubit(
+      otpRepo: OtpRepo(ApiService(dio)),
+      email: 'registration@example.test',
+    );
+
+    await _pumpOtpScreen(tester, cubit);
+    await tester.pump();
+
+    expect(requestCount, 0);
+    expect(find.text('01:00'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await cubit.close();
+  });
+
+  testWidgets('auto-resend runs once across rebuilds', (tester) async {
+    var requestCount = 0;
+    final dio = Dio(BaseOptions(baseUrl: 'https://test.invalid/api/v1/'))
+      ..httpClientAdapter = _CallbackAdapter((_) async {
+        requestCount++;
+        return _jsonResponse(200, {'message': 'ok'});
+      });
+    final cubit = OtpCubit(
+      otpRepo: OtpRepo(ApiService(dio)),
+      email: 'login@example.test',
+    );
+
+    await _pumpOtpScreen(tester, cubit, autoResendOnOpen: true);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+
+    expect(requestCount, 1);
+    expect(cubit.state, isA<OtpResent>());
+    expect(find.text('01:00'), findsOneWidget);
+
+    await _pumpOtpScreen(tester, cubit, autoResendOnOpen: true);
+    await tester.pump();
+
+    expect(requestCount, 1);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await cubit.close();
+  });
+
+  testWidgets('failed auto-resend does not retry and manual resend works', (
+    tester,
+  ) async {
+    var requestCount = 0;
+    final dio = Dio(BaseOptions(baseUrl: 'https://test.invalid/api/v1/'))
+      ..httpClientAdapter = _CallbackAdapter((_) async {
+        requestCount++;
+        return requestCount == 1
+            ? _jsonResponse(503, {'detail': 'unavailable'})
+            : _jsonResponse(200, {'message': 'ok'});
+      });
+    final cubit = OtpCubit(
+      otpRepo: OtpRepo(ApiService(dio)),
+      email: 'login@example.test',
+    );
+
+    await _pumpOtpScreen(tester, cubit, autoResendOnOpen: true);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+
+    expect(requestCount, 1);
+    expect(cubit.state, isA<OtpResendFailure>());
+    expect(find.text('Resend code'), findsNothing);
+    expect(
+      find.text(
+        'The service is temporarily unavailable. Please try again later.',
+      ),
+      findsOneWidget,
+    );
+
+    await tester.pump(const Duration(seconds: 60));
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.text('Resend code'), findsOneWidget);
+
+    await tester.tap(find.text('Resend code'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+
+    expect(requestCount, 2);
+    expect(cubit.state, isA<OtpResent>());
+    expect(find.text('01:00'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await cubit.close();
+  });
+
   testWidgets('countdown uses Arabic text and RTL direction', (tester) async {
     await tester.pumpWidget(
       ScreenUtilInit(
@@ -225,6 +410,34 @@ void main() {
       TextDirection.rtl,
     );
   });
+}
+
+Future<void> _pumpOtpScreen(
+  WidgetTester tester,
+  OtpCubit cubit, {
+  bool autoResendOnOpen = false,
+}) async {
+  await tester.pumpWidget(
+    ScreenUtilInit(
+      designSize: const Size(428, 875),
+      child: MaterialApp(
+        localizationsDelegates: const [
+          S.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: S.delegate.supportedLocales,
+        home: BlocProvider.value(
+          value: cubit,
+          child: OTPEnterScreen(
+            email: 'resend@example.test',
+            autoResendOnOpen: autoResendOnOpen,
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 Object? _decodeBody(Object? body) {

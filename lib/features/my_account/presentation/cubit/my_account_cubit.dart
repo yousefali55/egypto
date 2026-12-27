@@ -24,10 +24,11 @@ final class MyAccountLoaded extends MyAccountState {
 }
 
 final class MyAccountFailure extends MyAccountState {
-  MyAccountFailure({required this.message, this.profile});
+  MyAccountFailure({required this.message, this.profile, this.exception});
 
   final String message;
   final UserProfileModel? profile;
+  final AppException? exception;
 }
 
 class MyAccountCubit extends Cubit<MyAccountState> {
@@ -191,7 +192,15 @@ class MyAccountCubit extends Cubit<MyAccountState> {
         );
         final refreshed = await _refreshTokenService.refreshToken();
         if (!refreshed) {
-          await _tokenStorage.clearTokens();
+          final currentSnapshot = await _tokenStorage.readCredentialSnapshot();
+          if (currentSnapshot.isComplete) {
+            if (isClosed) return false;
+            emit(MyAccountSessionRestored());
+            _log(
+              'Session restoration reused a newer credential pair after refresh rejection.',
+            );
+            return true;
+          }
           if (!isClosed) emit(MyAccountUnauthenticated());
           _log('Session restoration finished (refresh rejected).');
           return false;
@@ -205,7 +214,16 @@ class MyAccountCubit extends Cubit<MyAccountState> {
     } catch (error) {
       _log('Session restoration failed (${error.runtimeType}).');
       if (!isClosed) {
-        emit(MyAccountFailure(message: 'تعذر تحميل بيانات حسابك'));
+        emit(
+          MyAccountFailure(
+            message: 'تعذر تحميل بيانات حسابك',
+            exception: const AppException(
+              errorType: AppErrorType.unknown,
+              message: 'تعذر تحميل بيانات حسابك',
+              code: AppErrorCode.unknown,
+            ),
+          ),
+        );
       }
       return false;
     }
@@ -220,7 +238,16 @@ class MyAccountCubit extends Cubit<MyAccountState> {
         'Could not read credentials after profile failure (${error.runtimeType}).',
       );
       if (!isClosed) {
-        emit(MyAccountFailure(message: 'تعذر تحميل بيانات حسابك'));
+        emit(
+          MyAccountFailure(
+            message: 'تعذر تحميل بيانات حسابك',
+            exception: const AppException(
+              errorType: AppErrorType.unknown,
+              message: 'تعذر تحميل بيانات حسابك',
+              code: AppErrorCode.unknown,
+            ),
+          ),
+        );
       }
       return;
     }
@@ -233,19 +260,52 @@ class MyAccountCubit extends Cubit<MyAccountState> {
 
     emit(
       MyAccountFailure(
-        message: exception?.errorType == AppErrorType.unauthorized
-            ? 'تعذر التحقق من الجلسة. حاول مرة أخرى.'
-            : 'تعذر تحميل بيانات حسابك',
+        message: 'تعذر تحميل بيانات حسابك',
+        exception: exception,
       ),
     );
   }
 
   Future<void> logout() async {
+    try {
+      await _repository.logout();
+    } on Object {
+      await _finishLogout();
+      rethrow;
+    }
+    await _finishLogout();
+  }
+
+  Future<void> _finishLogout() async {
     await _tokenStorage.clearTokens();
     if (isClosed) return;
     _sessionRestore = Future<bool>.value(false);
     _log('Explicit logout completed.');
     emit(MyAccountUnauthenticated());
+  }
+
+  Future<void> updateInstapayIdentifier(String identifier) async {
+    await _repository.updateInstapayIdentifier(identifier);
+    final currentState = state;
+    if (currentState is! MyAccountLoaded) return;
+
+    final profile = currentState.profile;
+    emit(
+      MyAccountLoaded(
+        UserProfileModel(
+          id: profile.id,
+          firstName: profile.firstName,
+          lastName: profile.lastName,
+          email: profile.email,
+          phone: profile.phone,
+          instapayIdentifier: identifier.trim(),
+          isHost: profile.isHost,
+          isAdmin: profile.isAdmin,
+          identityVerificationStatus: profile.identityVerificationStatus,
+          createdAt: profile.createdAt,
+        ),
+      ),
+    );
   }
 
   void applyPhoneNumber(String phone) {
@@ -261,6 +321,7 @@ class MyAccountCubit extends Cubit<MyAccountState> {
           lastName: profile.lastName,
           email: profile.email,
           phone: phone,
+          instapayIdentifier: profile.instapayIdentifier,
           isHost: profile.isHost,
           isAdmin: profile.isAdmin,
           identityVerificationStatus: profile.identityVerificationStatus,

@@ -20,10 +20,11 @@ typedef String MessageIfAbsent(String messageStr, List<dynamic> args);
 class MessageLookup extends MessageLookupByLibrary {
   String get localeName => 'ar';
 
-  static String m0(hours) => "متبقي ${hours} ساعة للرد";
-
-  static String m1(count) =>
+  static String m0(count) =>
       "${Intl.plural(count, zero: 'لا توجد ليالٍ', one: 'ليلة واحدة', two: 'ليلتان', few: '${count} ليالٍ', many: '${count} ليلة', other: '${count} ليلة')}";
+
+  static String m1(action) =>
+      "هل تريد المتابعة في ${action}؟ سيُرسل هذا الطلب إلى الخادم.";
 
   static String m2(count) =>
       "${Intl.plural(count, one: 'ضيف واحد', two: 'ضيفان', few: '${count} ضيوف', many: '${count} ضيفًا', other: '${count} ضيف')}";
@@ -32,6 +33,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "حالة الحجز: ${status}. حالة الدفع: ${paymentStatus}.";
 
   static String m4(count) =>
+      "${Intl.plural(count, zero: 'لا توجد محاولات متبقية', one: 'تبقت محاولة واحدة للإيصال', two: 'تبقت محاولتان للإيصال', few: 'تبقت ${count} محاولات للإيصال', many: 'تبقت ${count} محاولة للإيصال', other: 'تبقت ${count} محاولة للإيصال')}";
+
+  static String m5(count) =>
       "${Intl.plural(count, zero: 'لا يستقبل ضيوفًا', one: 'يتسع لضيف واحد', two: 'يتسع لضيفين', few: 'يتسع لـ ${count} ضيوف', many: 'يتسع لـ ${count} ضيفًا', other: 'يتسع لـ ${count} ضيف')}";
 
   final messages = _notInlinedMessages(_notInlinedMessages);
@@ -39,7 +43,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "MyAccount": MessageLookupByLibrary.simpleMessage("حسابي"),
     "acceptBooking": MessageLookupByLibrary.simpleMessage("قبول"),
     "acceptBookingConfirmation": MessageLookupByLibrary.simpleMessage(
-      "سيتم تأكيد الحجز وسيظل مبلغ الدفع معلقًا.",
+      "اجتاز هذا الحجز مراجعة الدفع من المسؤول. سيؤكد قبوله الحجز.",
     ),
     "acceptBookingTitle": MessageLookupByLibrary.simpleMessage(
       "هل تريد قبول طلب الحجز؟",
@@ -68,11 +72,59 @@ class MessageLookup extends MessageLookupByLibrary {
     "adminApproveSuccess": MessageLookupByLibrary.simpleMessage(
       "تمت الموافقة على الطلب.",
     ),
+    "adminBookingDetailsTitle": MessageLookupByLibrary.simpleMessage(
+      "تفاصيل الحجز",
+    ),
+    "adminBookingGuestLabel": MessageLookupByLibrary.simpleMessage("الضيف"),
+    "adminBookingPaymentRejectionLabel": MessageLookupByLibrary.simpleMessage(
+      "سبب رفض الدفع",
+    ),
+    "adminBookingPaymentWindowLabel": MessageLookupByLibrary.simpleMessage(
+      "انتهاء نافذة الدفع",
+    ),
+    "adminBookingReceiptAttemptsLabel": MessageLookupByLibrary.simpleMessage(
+      "محاولات إيصال الدفع",
+    ),
+    "adminBookingStatusLabel": MessageLookupByLibrary.simpleMessage(
+      "حالة الحجز",
+    ),
+    "adminBookingsEmpty": MessageLookupByLibrary.simpleMessage(
+      "لا توجد حجوزات.",
+    ),
+    "adminBookingsLoadError": MessageLookupByLibrary.simpleMessage(
+      "تعذر تحميل الحجوزات. حاول مرة أخرى.",
+    ),
+    "adminBookingsTab": MessageLookupByLibrary.simpleMessage("الحجوزات"),
+    "adminBookingsTitle": MessageLookupByLibrary.simpleMessage("الحجوزات"),
+    "adminConflictError": MessageLookupByLibrary.simpleMessage(
+      "تم تغيير حالة هذا الدفع بالفعل. حدّث قائمة الانتظار ثم حاول مرة أخرى.",
+    ),
+    "adminDashboardTitle": MessageLookupByLibrary.simpleMessage(
+      "إحصاءات لوحة الإدارة",
+    ),
     "adminDetailsError": MessageLookupByLibrary.simpleMessage(
       "تعذر تحميل التفاصيل. تحقق من اتصالك وحاول مرة أخرى.",
     ),
     "adminDocumentMissing": MessageLookupByLibrary.simpleMessage(
       "لم يتم تقديم هذا المستند.",
+    ),
+    "adminFinancialLoadError": MessageLookupByLibrary.simpleMessage(
+      "تعذر تحميل قائمة العمليات المالية.",
+    ),
+    "adminFinancialQueueEmpty": MessageLookupByLibrary.simpleMessage(
+      "لم يُرجع الخادم بيانات لقائمة العمليات المالية.",
+    ),
+    "adminFinancialQueueTitle": MessageLookupByLibrary.simpleMessage(
+      "قائمة العمليات المالية",
+    ),
+    "adminFinancialStatusFilter": MessageLookupByLibrary.simpleMessage(
+      "الحالة (اختياري)",
+    ),
+    "adminFinancialTypeFilter": MessageLookupByLibrary.simpleMessage(
+      "النوع (اختياري)",
+    ),
+    "adminGuestEmailLabel": MessageLookupByLibrary.simpleMessage(
+      "البريد الإلكتروني للضيف",
     ),
     "adminIdentityTab": MessageLookupByLibrary.simpleMessage("الهوية"),
     "adminIdentityTitle": MessageLookupByLibrary.simpleMessage(
@@ -81,8 +133,20 @@ class MessageLookup extends MessageLookupByLibrary {
     "adminImageLoadError": MessageLookupByLibrary.simpleMessage(
       "تعذر تحميل الصورة. تحقق من اتصالك وحاول مرة أخرى.",
     ),
+    "adminInvalidImageUrl": MessageLookupByLibrary.simpleMessage(
+      "أعاد الخادم عنوانًا غير صالح لصورة الإيصال.",
+    ),
     "adminLoadError": MessageLookupByLibrary.simpleMessage(
       "تعذر تحميل طلبات المراجعة. تحقق من اتصالك وحاول مرة أخرى.",
+    ),
+    "adminManualReviewEmpty": MessageLookupByLibrary.simpleMessage(
+      "لا توجد مدفوعات بانتظار المراجعة اليدوية.",
+    ),
+    "adminManualReviewTab": MessageLookupByLibrary.simpleMessage(
+      "المراجعة اليدوية",
+    ),
+    "adminNetworkError": MessageLookupByLibrary.simpleMessage(
+      "تعذر الاتصال بالخادم. تحقق من اتصالك ثم أعد المحاولة.",
     ),
     "adminNoIdentityRequests": MessageLookupByLibrary.simpleMessage(
       "لا توجد طلبات تحقق معلقة.",
@@ -93,8 +157,14 @@ class MessageLookup extends MessageLookupByLibrary {
     "adminNoPendingProperties": MessageLookupByLibrary.simpleMessage(
       "لا توجد عقارات معلقة.",
     ),
+    "adminNotFoundError": MessageLookupByLibrary.simpleMessage(
+      "تعذر العثور على هذا الدفع أو الإيصال.",
+    ),
     "adminPaymentReviewTitle": MessageLookupByLibrary.simpleMessage(
       "مراجعة الدفع",
+    ),
+    "adminPaymentStatusLabel": MessageLookupByLibrary.simpleMessage(
+      "حالة الدفع",
     ),
     "adminPendingPaymentsTab": MessageLookupByLibrary.simpleMessage(
       "المدفوعات",
@@ -106,6 +176,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "adminPropertiesTitle": MessageLookupByLibrary.simpleMessage(
       "العقارات المعلقة",
     ),
+    "adminPropertyLabel": MessageLookupByLibrary.simpleMessage("العقار"),
     "adminReference": MessageLookupByLibrary.simpleMessage("المعرّف"),
     "adminReject": MessageLookupByLibrary.simpleMessage("رفض"),
     "adminRejectConfirmation": MessageLookupByLibrary.simpleMessage(
@@ -116,9 +187,22 @@ class MessageLookup extends MessageLookupByLibrary {
       "مراجعة التفاصيل",
     ),
     "adminRole": MessageLookupByLibrary.simpleMessage("مسؤول"),
+    "adminServerError": MessageLookupByLibrary.simpleMessage(
+      "خدمة مراجعة المدفوعات غير متاحة مؤقتًا. حاول مرة أخرى.",
+    ),
+    "adminSessionExpired": MessageLookupByLibrary.simpleMessage(
+      "انتهت صلاحية جلسة المسؤول. سجّل الدخول مجددًا ثم حاول مرة أخرى.",
+    ),
+    "adminStatusLabel": MessageLookupByLibrary.simpleMessage("الحالة"),
     "adminSubmittedAt": MessageLookupByLibrary.simpleMessage("تاريخ الإرسال"),
     "adminUnauthorized": MessageLookupByLibrary.simpleMessage(
       "حسابك غير مخول لاستخدام أدوات المسؤول.",
+    ),
+    "adminUnsupportedReceiptFormat": MessageLookupByLibrary.simpleMessage(
+      "لا يمكن معاينة تنسيق الإيصال هذا داخل التطبيق.",
+    ),
+    "adminValidationError": MessageLookupByLibrary.simpleMessage(
+      "رفض الخادم هذا القرار. حدّث تفاصيل الدفع ثم حاول مرة أخرى.",
     ),
     "alreadyHaveAccount": MessageLookupByLibrary.simpleMessage(
       "هل لديك حساب بالفعل؟",
@@ -128,7 +212,37 @@ class MessageLookup extends MessageLookupByLibrary {
       "تعذر تحميل المرافق.",
     ),
     "anyGuests": MessageLookupByLibrary.simpleMessage("أي عدد"),
+    "apiNetworkError": MessageLookupByLibrary.simpleMessage(
+      "تعذر الاتصال بالإنترنت، حاول مرة أخرى.",
+    ),
+    "apiServerError": MessageLookupByLibrary.simpleMessage(
+      "الخدمة غير متاحة مؤقتًا. يُرجى المحاولة لاحقًا.",
+    ),
+    "apiTimeoutError": MessageLookupByLibrary.simpleMessage(
+      "انتهت مهلة الطلب. يُرجى المحاولة مرة أخرى.",
+    ),
+    "apiUnknownError": MessageLookupByLibrary.simpleMessage(
+      "تعذر إكمال الطلب. يُرجى المحاولة مرة أخرى.",
+    ),
     "applyFilters": MessageLookupByLibrary.simpleMessage("تطبيق الفلاتر"),
+    "applyFinancialFilters": MessageLookupByLibrary.simpleMessage(
+      "تطبيق التصفية",
+    ),
+    "applyStatusFilter": MessageLookupByLibrary.simpleMessage(
+      "تطبيق تصفية الحالة",
+    ),
+    "availabilityEmpty": MessageLookupByLibrary.simpleMessage(
+      "لم يُرجع الخادم بيانات إتاحة لهذا الشهر.",
+    ),
+    "availabilityLoadError": MessageLookupByLibrary.simpleMessage(
+      "تعذر تحميل بيانات الإتاحة.",
+    ),
+    "availabilityReadOnlyNote": MessageLookupByLibrary.simpleMessage(
+      "الإتاحة للعرض فقط؛ توفر الواجهة الخلفية الاستعلام دون نقطة لتعديل الإتاحة.",
+    ),
+    "awaitingHostDecision": MessageLookupByLibrary.simpleMessage(
+      "حجزك بانتظار الدفع.",
+    ),
     "back": MessageLookupByLibrary.simpleMessage("رجوع"),
     "bathroomsLabel": MessageLookupByLibrary.simpleMessage("الحمامات"),
     "becomeHost": MessageLookupByLibrary.simpleMessage("كن مُضيفًا"),
@@ -139,6 +253,10 @@ class MessageLookup extends MessageLookupByLibrary {
       "هل تريد أن تصبح مُضيفًا؟",
     ),
     "bedsLabel": MessageLookupByLibrary.simpleMessage("الأسرّة"),
+    "bookingAwaitingPayment": MessageLookupByLibrary.simpleMessage(
+      "بانتظار الدفع",
+    ),
+    "bookingCancelled": MessageLookupByLibrary.simpleMessage("ملغي"),
     "bookingCheckInPast": MessageLookupByLibrary.simpleMessage(
       "لا يمكن أن يكون تسجيل الوصول قبل اليوم.",
     ),
@@ -148,7 +266,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "bookingConfirmed": MessageLookupByLibrary.simpleMessage("مؤكد"),
     "bookingCreatedAt": MessageLookupByLibrary.simpleMessage("تاريخ الطلب"),
     "bookingCreatedMessage": MessageLookupByLibrary.simpleMessage(
-      "تم إرسال طلب الحجز.",
+      "تم إنشاء الحجز. يجب إتمام الدفع قبل إرساله للمراجعة.",
     ),
     "bookingDatesLabel": MessageLookupByLibrary.simpleMessage(
       "اختر مدة الإقامة",
@@ -158,17 +276,17 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "bookingDecidedAt": MessageLookupByLibrary.simpleMessage("تاريخ القرار"),
     "bookingDetailsTitle": MessageLookupByLibrary.simpleMessage("تفاصيل الحجز"),
+    "bookingExpired": MessageLookupByLibrary.simpleMessage("منتهي الصلاحية"),
     "bookingExpiresAt": MessageLookupByLibrary.simpleMessage(
       "انتهاء صلاحية الطلب",
     ),
     "bookingGenericError": MessageLookupByLibrary.simpleMessage(
       "تعذر إكمال طلب الحجز. حاول مرة أخرى.",
     ),
-    "bookingHoursRemaining": m0,
     "bookingNetworkError": MessageLookupByLibrary.simpleMessage(
       "تعذر الاتصال. تحقق من اتصالك وحاول مرة أخرى.",
     ),
-    "bookingNights": m1,
+    "bookingNights": m0,
     "bookingNightsLabel": MessageLookupByLibrary.simpleMessage("عدد الليالي"),
     "bookingNotFound": MessageLookupByLibrary.simpleMessage(
       "تعذر العثور على هذا الحجز.",
@@ -176,9 +294,21 @@ class MessageLookup extends MessageLookupByLibrary {
     "bookingPaymentFailed": MessageLookupByLibrary.simpleMessage(
       "تعذر إتمام حجز مبلغ الدفع. حاول مرة أخرى.",
     ),
+    "bookingPaymentRejectionReason": MessageLookupByLibrary.simpleMessage(
+      "سبب رفض الإيصال",
+    ),
     "bookingPending": MessageLookupByLibrary.simpleMessage("قيد الانتظار"),
+    "bookingPendingPaymentReview": MessageLookupByLibrary.simpleMessage(
+      "إيصال الدفع قيد المراجعة",
+    ),
     "bookingReferenceLabel": MessageLookupByLibrary.simpleMessage("مرجع الحجز"),
     "bookingRejected": MessageLookupByLibrary.simpleMessage("مرفوض"),
+    "bookingRejectionReason": MessageLookupByLibrary.simpleMessage(
+      "سبب رفض الحجز",
+    ),
+    "bookingServerError": MessageLookupByLibrary.simpleMessage(
+      "خدمة الحجز غير متاحة مؤقتًا. حاول مرة أخرى لاحقًا.",
+    ),
     "bookingStateNoLongerValid": MessageLookupByLibrary.simpleMessage(
       "لم يعد طلب الحجز متاحًا لاتخاذ قرار بشأنه.",
     ),
@@ -192,7 +322,32 @@ class MessageLookup extends MessageLookupByLibrary {
     "bookingValidationFailed": MessageLookupByLibrary.simpleMessage(
       "تعذر قبول بيانات الحجز. راجع التواريخ وحاول مجددًا.",
     ),
+    "buildingNumberLabel": MessageLookupByLibrary.simpleMessage(
+      "رقم المبنى (اختياري)",
+    ),
     "cancel": MessageLookupByLibrary.simpleMessage("إلغاء"),
+    "cannotBookOwnProperty": MessageLookupByLibrary.simpleMessage(
+      "لا يمكنك حجز عقارك الخاص.",
+    ),
+    "changePassword": MessageLookupByLibrary.simpleMessage("تغيير كلمة المرور"),
+    "changePasswordDescription": MessageLookupByLibrary.simpleMessage(
+      "أدخل كلمة المرور الحالية واختر كلمة مرور جديدة.",
+    ),
+    "changePasswordGenericError": MessageLookupByLibrary.simpleMessage(
+      "تعذّر تغيير كلمة المرور. يُرجى المحاولة مرة أخرى.",
+    ),
+    "changePasswordNetworkError": MessageLookupByLibrary.simpleMessage(
+      "تعذّر الاتصال. تحقّق من اتصالك وحاول مرة أخرى.",
+    ),
+    "changePasswordServerError": MessageLookupByLibrary.simpleMessage(
+      "الخدمة غير متاحة مؤقتًا. حاول مرة أخرى لاحقًا.",
+    ),
+    "changePasswordSuccess": MessageLookupByLibrary.simpleMessage(
+      "تم تغيير كلمة المرور بنجاح.",
+    ),
+    "changePasswordValidationError": MessageLookupByLibrary.simpleMessage(
+      "لم يتم قبول تغيير كلمة المرور. تحقّق من كلمة المرور وحاول مرة أخرى.",
+    ),
     "checkInDate": MessageLookupByLibrary.simpleMessage("تسجيل الوصول"),
     "checkOtp": MessageLookupByLibrary.simpleMessage(
       "تحقق من الرسالة المرسلة إلى بريدك الإلكتروني",
@@ -201,52 +356,159 @@ class MessageLookup extends MessageLookupByLibrary {
     "choosePropertyImages": MessageLookupByLibrary.simpleMessage(
       "اختيار الصور",
     ),
+    "chooseTransactionTimestamp": MessageLookupByLibrary.simpleMessage(
+      "اختيار تاريخ ووقت المعاملة",
+    ),
     "chooseYourRole": MessageLookupByLibrary.simpleMessage("اختر دورك"),
     "cityFieldHint": MessageLookupByLibrary.simpleMessage(
       "اختر مدينة أو أدخل اسمها",
     ),
     "cityLabel": MessageLookupByLibrary.simpleMessage("المدينة"),
     "clearFilters": MessageLookupByLibrary.simpleMessage("مسح الفلاتر والبحث"),
+    "clearStatusFilter": MessageLookupByLibrary.simpleMessage("مسح التصفية"),
     "comingSoon": MessageLookupByLibrary.simpleMessage("قريبًا"),
     "completeIdentityVerification": MessageLookupByLibrary.simpleMessage(
       "أكمل التحقق من الهوية",
     ),
+    "completePayment": MessageLookupByLibrary.simpleMessage("إتمام الدفع"),
+    "confirm": MessageLookupByLibrary.simpleMessage("تأكيد"),
     "confirmBooking": MessageLookupByLibrary.simpleMessage("تأكيد الطلب"),
     "confirmBookingTitle": MessageLookupByLibrary.simpleMessage(
       "راجع طلب الحجز",
     ),
+    "confirmFinancialActionMessage": m1,
+    "confirmFinancialActionTitle": MessageLookupByLibrary.simpleMessage(
+      "تأكيد الإجراء المالي",
+    ),
+    "confirmNewPassword": MessageLookupByLibrary.simpleMessage(
+      "تأكيد كلمة المرور الجديدة",
+    ),
     "confirmPassword": MessageLookupByLibrary.simpleMessage(
       "تأكيد كلمة المرور",
     ),
+    "continueButton": MessageLookupByLibrary.simpleMessage("متابعة"),
     "continueLabel": MessageLookupByLibrary.simpleMessage("متابعة"),
+    "copyInstapayAddress": MessageLookupByLibrary.simpleMessage(
+      "نسخ عنوان إنستاباي",
+    ),
     "countryLabel": MessageLookupByLibrary.simpleMessage("الدولة"),
     "createAccount": MessageLookupByLibrary.simpleMessage("إنشاء حساب"),
+    "currentPassword": MessageLookupByLibrary.simpleMessage(
+      "كلمة المرور الحالية",
+    ),
+    "dashboardStatsEmpty": MessageLookupByLibrary.simpleMessage(
+      "لم يُرجع الخادم إحصاءات للوحة الإدارة.",
+    ),
     "datesLabel": MessageLookupByLibrary.simpleMessage("تواريخ الإقامة"),
     "decreaseGuests": MessageLookupByLibrary.simpleMessage("تقليل عدد الضيوف"),
+    "deletePropertyImage": MessageLookupByLibrary.simpleMessage("حذف الصورة"),
+    "deletePropertyImageConfirmation": MessageLookupByLibrary.simpleMessage(
+      "ستُحذف هذه الصورة نهائيًا من العقار.",
+    ),
+    "deletePropertyImageTitle": MessageLookupByLibrary.simpleMessage(
+      "حذف صورة العقار",
+    ),
+    "disputeDialogTitle": MessageLookupByLibrary.simpleMessage(
+      "الإبلاغ عن مشكلة في الحجز",
+    ),
+    "disputeIdLabel": MessageLookupByLibrary.simpleMessage("معرّف النزاع"),
+    "disputeNotesLabel": MessageLookupByLibrary.simpleMessage("ملاحظات القرار"),
+    "disputeRequired": MessageLookupByLibrary.simpleMessage(
+      "أدخل سببًا قبل الإرسال.",
+    ),
+    "disputeResolutionLabel": MessageLookupByLibrary.simpleMessage("القرار"),
+    "disputeSubmitted": MessageLookupByLibrary.simpleMessage("تم إرسال بلاغك."),
+    "districtLabel": MessageLookupByLibrary.simpleMessage("الحي (اختياري)"),
     "done": MessageLookupByLibrary.simpleMessage("تم"),
     "dontHaveAccount": MessageLookupByLibrary.simpleMessage("ليس لديك حساب؟"),
+    "duplicateRequestError": MessageLookupByLibrary.simpleMessage(
+      "تم إرسال هذا الطلب بالفعل أو لم يعد صالحًا.",
+    ),
     "editPhoneDescription": MessageLookupByLibrary.simpleMessage(
       "أضف رقم هاتفك لحفظ بيانات حسابك وتحديثها.",
     ),
     "editPhoneNumber": MessageLookupByLibrary.simpleMessage("تعديل رقم الهاتف"),
     "editPhoneTitle": MessageLookupByLibrary.simpleMessage("رقم هاتفك"),
+    "editPropertyTab": MessageLookupByLibrary.simpleMessage("التفاصيل"),
     "egp": MessageLookupByLibrary.simpleMessage("جنيه مصري"),
     "egyptMobileHint": MessageLookupByLibrary.simpleMessage(
       "أدخل رقم هاتف محمول مصريًا، مع أو بدون ‎+20.",
     ),
     "email": MessageLookupByLibrary.simpleMessage("البريد الإلكتروني"),
+    "emailAlreadyRegistered": MessageLookupByLibrary.simpleMessage(
+      "هذا البريد الإلكتروني مسجل بالفعل.",
+    ),
+    "emailNotVerified": MessageLookupByLibrary.simpleMessage(
+      "بريدك الإلكتروني غير مُتحقق منه. تحقّق منه للمتابعة.",
+    ),
+    "emailRequired": MessageLookupByLibrary.simpleMessage(
+      "أدخل بريدك الإلكتروني.",
+    ),
     "enterData": MessageLookupByLibrary.simpleMessage("أدخل بياناتك للمتابعة"),
     "enterVerficationCode": MessageLookupByLibrary.simpleMessage(
       "أدخل رمز التأكيد",
     ),
+    "evidenceFileRequired": MessageLookupByLibrary.simpleMessage(
+      "اختر ملف إثبات قبل الإرسال.",
+    ),
+    "evidenceSelectionError": MessageLookupByLibrary.simpleMessage(
+      "تعذر فتح ملف الإثبات.",
+    ),
+    "executePayout": MessageLookupByLibrary.simpleMessage("تنفيذ دفعة"),
+    "executeRefund": MessageLookupByLibrary.simpleMessage("تنفيذ استرداد"),
+    "expiredSessionError": MessageLookupByLibrary.simpleMessage(
+      "انتهت صلاحية جلستك. يُرجى تسجيل الدخول مرة أخرى.",
+    ),
+    "expiredVerificationCode": MessageLookupByLibrary.simpleMessage(
+      "انتهت صلاحية رمز التحقق. اطلب رمزًا جديدًا.",
+    ),
     "explore": MessageLookupByLibrary.simpleMessage("إكتشف"),
+    "externalTransactionReference": MessageLookupByLibrary.simpleMessage(
+      "مرجع المعاملة الخارجي",
+    ),
     "fieldRequired": MessageLookupByLibrary.simpleMessage("هذا الحقل مطلوب."),
     "filters": MessageLookupByLibrary.simpleMessage("الفلاتر"),
+    "financialActionSucceeded": MessageLookupByLibrary.simpleMessage(
+      "تم تنفيذ الإجراء المالي بنجاح.",
+    ),
+    "financialAmountInvalid": MessageLookupByLibrary.simpleMessage(
+      "أدخل مبلغًا لا يقل عن 0.01 أو اترك الحقل فارغًا.",
+    ),
+    "financialAmountOptionalLabel": MessageLookupByLibrary.simpleMessage(
+      "المبلغ (اختياري)",
+    ),
+    "financialQueueSchemaNote": MessageLookupByLibrary.simpleMessage(
+      "لا يوثق الخادم حقول استجابة القائمة. تُعرض البيانات كما وردت؛ انسخ المعرّف كما هو إلى نموذج الإجراء.",
+    ),
+    "financialRecipientIdentifierLabel": MessageLookupByLibrary.simpleMessage(
+      "معرّف المستلم",
+    ),
+    "financialResourceId": MessageLookupByLibrary.simpleMessage(
+      "معرّف الدفعة أو الاسترداد",
+    ),
     "financialSnapshotTitle": MessageLookupByLibrary.simpleMessage(
       "الملخص المالي للحجز",
     ),
     "firstName": MessageLookupByLibrary.simpleMessage("الاسم الأول"),
+    "forbiddenRequestError": MessageLookupByLibrary.simpleMessage(
+      "ليس لديك صلاحية لتنفيذ هذا الإجراء.",
+    ),
     "forgotPassword": MessageLookupByLibrary.simpleMessage("نسيت كلمة المرور؟"),
+    "forgotPasswordDescription": MessageLookupByLibrary.simpleMessage(
+      "أدخل بريدك الإلكتروني وسنرسل إليك رمزًا لإعادة تعيين كلمة المرور.",
+    ),
+    "forgotPasswordGenericError": MessageLookupByLibrary.simpleMessage(
+      "تعذر إرسال رمز إعادة التعيين. تحقق من بياناتك وحاول مجددًا.",
+    ),
+    "forgotPasswordNetworkError": MessageLookupByLibrary.simpleMessage(
+      "تعذر الاتصال. تحقق من اتصالك وحاول مجددًا.",
+    ),
+    "forgotPasswordServerError": MessageLookupByLibrary.simpleMessage(
+      "الخدمة غير متاحة مؤقتًا. حاول مجددًا لاحقًا.",
+    ),
+    "forgotPasswordTitle": MessageLookupByLibrary.simpleMessage(
+      "نسيت كلمة المرور",
+    ),
     "fullName": MessageLookupByLibrary.simpleMessage("الاسم الكامل"),
     "getStarted": MessageLookupByLibrary.simpleMessage("ابدأ الآن"),
     "governorateLabel": MessageLookupByLibrary.simpleMessage("المحافظة"),
@@ -262,6 +524,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "guestCount": m2,
     "guestNameLabel": MessageLookupByLibrary.simpleMessage("الضيف"),
     "guestsLabel": MessageLookupByLibrary.simpleMessage("الضيوف"),
+    "hidePassword": MessageLookupByLibrary.simpleMessage("إخفاء كلمة المرور"),
     "home": MessageLookupByLibrary.simpleMessage("الرئيسية"),
     "homeLocation": MessageLookupByLibrary.simpleMessage("القاهرة، مصر"),
     "host": MessageLookupByLibrary.simpleMessage("مُضيف"),
@@ -272,6 +535,12 @@ class MessageLookup extends MessageLookupByLibrary {
       "تم تفعيل حسابك كمُضيف.",
     ),
     "hostAmountLabel": MessageLookupByLibrary.simpleMessage("مستحق المضيف"),
+    "hostBookingStatusHint": MessageLookupByLibrary.simpleMessage(
+      "أدخل الحالة الدقيقة للتصفية",
+    ),
+    "hostBookingStatusLabel": MessageLookupByLibrary.simpleMessage(
+      "حالة الحجز",
+    ),
     "hostBookingsTitle": MessageLookupByLibrary.simpleMessage("طلبات الحجز"),
     "hostBookingsUnauthorized": MessageLookupByLibrary.simpleMessage(
       "طلبات الحجز متاحة للمضيفين فقط.",
@@ -379,20 +648,53 @@ class MessageLookup extends MessageLookupByLibrary {
     "identityVerified": MessageLookupByLibrary.simpleMessage(
       "تم التحقق من الهوية",
     ),
+    "imageIdsUnavailableNote": MessageLookupByLibrary.simpleMessage(
+      "لا يحدد توثيق الواجهة بنية قائمة الصور. استخدم معرّفات الصور كما تظهر تمامًا في تفاصيل العقار.",
+    ),
     "imageSelectionCount": MessageLookupByLibrary.simpleMessage("صور محددة"),
+    "imageUuidHint": MessageLookupByLibrary.simpleMessage(
+      "أدخل معرّف الصورة كما يظهر في تفاصيل العقار.",
+    ),
+    "incorrectCurrentPassword": MessageLookupByLibrary.simpleMessage(
+      "كلمة المرور الحالية غير صحيحة.",
+    ),
     "increaseGuests": MessageLookupByLibrary.simpleMessage("زيادة عدد الضيوف"),
-    "instapayConfigurationMissing": MessageLookupByLibrary.simpleMessage(
-      "بيانات حساب إنستاباي الرسمي غير مُعدة في التطبيق حاليًا. لا ترسل أي مبلغ حتى تتوفر هذه البيانات.",
+    "instapayAddressCopied": MessageLookupByLibrary.simpleMessage(
+      "تم نسخ عنوان إنستاباي.",
+    ),
+    "instapayIdentifierLabel": MessageLookupByLibrary.simpleMessage(
+      "معرّف إنستاباي الخاص بك",
+    ),
+    "instapayIdentifierSaved": MessageLookupByLibrary.simpleMessage(
+      "تم تحديث معرّف إنستاباي.",
     ),
     "instapayInstructions": MessageLookupByLibrary.simpleMessage(
-      "حوّل مبلغ الحجز كاملًا عبر إنستاباي، ثم ارفع لقطة شاشة واضحة لإيصال التحويل.",
+      "حوّل إجمالي المبلغ الموضح أعلاه إلى عنوان المستلم على إنستاباي، ثم ارفع لقطة شاشة واضحة للإيصال.",
+    ),
+    "instapayRecipientAddress": MessageLookupByLibrary.simpleMessage(
+      "عنوان المستلم على إنستاباي",
+    ),
+    "invalidAmountNumber": MessageLookupByLibrary.simpleMessage(
+      "أدخل مبلغًا صالحًا.",
     ),
     "invalidCount": MessageLookupByLibrary.simpleMessage("أدخل عددًا صحيحًا."),
+    "invalidCredentials": MessageLookupByLibrary.simpleMessage(
+      "البريد الإلكتروني أو كلمة المرور غير صحيحة.",
+    ),
     "invalidDateRange": MessageLookupByLibrary.simpleMessage(
       "يجب أن يكون تسجيل المغادرة بعد تسجيل الوصول.",
     ),
     "invalidEgyptianMobile": MessageLookupByLibrary.simpleMessage(
       "أدخل رقم هاتف محمول مصريًا صحيحًا.",
+    ),
+    "invalidEmail": MessageLookupByLibrary.simpleMessage(
+      "أدخل عنوان بريد إلكتروني وكلمة المرور صالحًا.",
+    ),
+    "invalidImageId": MessageLookupByLibrary.simpleMessage(
+      "أدخل معرّف صورة صالحًا.",
+    ),
+    "invalidImageOrder": MessageLookupByLibrary.simpleMessage(
+      "أدخل معرّفات صور صالحة وفريدة بالترتيب المطلوب.",
     ),
     "invalidLatitude": MessageLookupByLibrary.simpleMessage(
       "يجب أن يكون خط العرض بين ‎-90 و90.",
@@ -402,6 +704,18 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "invalidPositiveNumber": MessageLookupByLibrary.simpleMessage(
       "أدخل رقمًا صحيحًا أكبر من صفر.",
+    ),
+    "invalidResetCode": MessageLookupByLibrary.simpleMessage(
+      "رمز إعادة تعيين كلمة المرور غير صحيح أو انتهت صلاحيته. يرجى طلب رمز جديد.",
+    ),
+    "invalidTransactionTimestamp": MessageLookupByLibrary.simpleMessage(
+      "أدخل تاريخًا ووقتًا صالحين.",
+    ),
+    "invalidUuid": MessageLookupByLibrary.simpleMessage(
+      "أدخل معرّف UUID صالحًا.",
+    ),
+    "invalidVerificationCode": MessageLookupByLibrary.simpleMessage(
+      "رمز التحقق غير صحيح.",
     ),
     "lastName": MessageLookupByLibrary.simpleMessage("الاسم الأخير"),
     "latitudeLabel": MessageLookupByLibrary.simpleMessage("خط العرض"),
@@ -425,21 +739,37 @@ class MessageLookup extends MessageLookupByLibrary {
       "تعذّر تسجيل الخروج. يُرجى المحاولة مرة أخرى.",
     ),
     "longitudeLabel": MessageLookupByLibrary.simpleMessage("خط الطول"),
+    "manageAvailabilityTab": MessageLookupByLibrary.simpleMessage("الإتاحة"),
+    "manageHostPropertyTitle": MessageLookupByLibrary.simpleMessage(
+      "إدارة العقار",
+    ),
+    "managePropertyImagesTab": MessageLookupByLibrary.simpleMessage("الصور"),
     "map": MessageLookupByLibrary.simpleMessage("الخريطة"),
     "messages": MessageLookupByLibrary.simpleMessage("الرسائل"),
     "minimumImagesRequired": MessageLookupByLibrary.simpleMessage(
       "الحد الأدنى ٤ صور",
     ),
+    "missingRequiredFields": MessageLookupByLibrary.simpleMessage(
+      "يرجى استكمال جميع الحقول المطلوبة.",
+    ),
     "monthly": MessageLookupByLibrary.simpleMessage("شهريًا"),
     "myHome": MessageLookupByLibrary.simpleMessage("منزلي"),
+    "newPassword": MessageLookupByLibrary.simpleMessage("كلمة المرور الجديدة"),
     "next": MessageLookupByLibrary.simpleMessage("التالي"),
+    "nextMonth": MessageLookupByLibrary.simpleMessage("الشهر التالي"),
     "night": MessageLookupByLibrary.simpleMessage("لليلة"),
     "nightlyPriceLabel": MessageLookupByLibrary.simpleMessage("السعر لليلة"),
+    "noAmenitiesAvailable": MessageLookupByLibrary.simpleMessage(
+      "لا توجد مرافق متاحة.",
+    ),
     "noGuestBookings": MessageLookupByLibrary.simpleMessage(
       "ليس لديك حجوزات حتى الآن.",
     ),
     "noHostBookings": MessageLookupByLibrary.simpleMessage(
       "لا توجد طلبات حجز معلقة.",
+    ),
+    "noHostBookingsForFilter": MessageLookupByLibrary.simpleMessage(
+      "لا توجد طلبات حجز تطابق هذه الحالة.",
     ),
     "noHostProperties": MessageLookupByLibrary.simpleMessage(
       "لم تضف أي عقارات بعد.",
@@ -448,7 +778,6 @@ class MessageLookup extends MessageLookupByLibrary {
       "لا توجد عقارات مطابقة لبحثك",
     ),
     "notAvailable": MessageLookupByLibrary.simpleMessage("غير متاح"),
-    "notifications": MessageLookupByLibrary.simpleMessage("الإشعارات"),
     "onBoardingDescription": MessageLookupByLibrary.simpleMessage(
       "اكتشف أفضل السكنات المتاحة في منطقتك بكل سهولة وسرعة",
     ),
@@ -461,6 +790,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "onBoardingTitle": MessageLookupByLibrary.simpleMessage("ابحث بسهولة"),
     "onBoardingTitle2": MessageLookupByLibrary.simpleMessage("احجز بكل ثقة"),
     "onBoardingTitle3": MessageLookupByLibrary.simpleMessage("استمتع بإقامتك"),
+    "onboardingSaveError": MessageLookupByLibrary.simpleMessage(
+      "تعذر حفظ تقدمك. حاول مجددًا.",
+    ),
     "otpCodeRequired": MessageLookupByLibrary.simpleMessage(
       "أدخل الرمز المكوّن من ستة أرقام كاملًا.",
     ),
@@ -489,12 +821,55 @@ class MessageLookup extends MessageLookupByLibrary {
       "تم التحقق من البريد الإلكتروني. سجّل الدخول للمتابعة.",
     ),
     "password": MessageLookupByLibrary.simpleMessage("كلمة المرور"),
+    "passwordMismatch": MessageLookupByLibrary.simpleMessage(
+      "كلمتا المرور غير متطابقتين.",
+    ),
+    "passwordRequired": MessageLookupByLibrary.simpleMessage(
+      "أدخل كلمة المرور.",
+    ),
+    "passwordResetSuccess": MessageLookupByLibrary.simpleMessage(
+      "تمت إعادة تعيين كلمة المرور. سجّل الدخول باستخدام كلمة المرور الجديدة.",
+    ),
+    "passwordTooShort": MessageLookupByLibrary.simpleMessage(
+      "استخدم 8 أحرف على الأقل.",
+    ),
+    "passwordValidationError": MessageLookupByLibrary.simpleMessage(
+      "كلمة المرور لا تستوفي الشروط المطلوبة. استخدم 8 أحرف على الأقل.",
+    ),
+    "paymentAwaitingReceipt": MessageLookupByLibrary.simpleMessage(
+      "بانتظار الإيصال",
+    ),
+    "paymentCollected": MessageLookupByLibrary.simpleMessage("تم تحصيل الدفع"),
+    "paymentDestinationUnavailable": MessageLookupByLibrary.simpleMessage(
+      "لم يقدّم الخادم عنوان الدفع.",
+    ),
+    "paymentExpired": MessageLookupByLibrary.simpleMessage("انتهت مهلة الدفع"),
+    "paymentGalleryAccessError": MessageLookupByLibrary.simpleMessage(
+      "تعذر فتح معرض الصور. حاول مرة أخرى.",
+    ),
+    "paymentGalleryOpening": MessageLookupByLibrary.simpleMessage(
+      "جارٍ فتح المعرض...",
+    ),
+    "paymentGalleryPermissionDenied": MessageLookupByLibrary.simpleMessage(
+      "تم رفض الوصول إلى الصور. اسمح بالوصول من إعدادات الجهاز ثم حاول مرة أخرى.",
+    ),
     "paymentHeld": MessageLookupByLibrary.simpleMessage("معلّق"),
     "paymentInstructionsTitle": MessageLookupByLibrary.simpleMessage(
       "الدفع عبر إنستاباي",
     ),
+    "paymentManualReview": MessageLookupByLibrary.simpleMessage("مراجعة يدوية"),
+    "paymentPendingReview": MessageLookupByLibrary.simpleMessage(
+      "الإيصال قيد المراجعة",
+    ),
+    "paymentReceiptAttemptsRemaining": m4,
     "paymentReceiptChoose": MessageLookupByLibrary.simpleMessage(
       "اختيار صورة الإيصال",
+    ),
+    "paymentReceiptConflictError": MessageLookupByLibrary.simpleMessage(
+      "لم يعد هذا الحجز مؤهلًا لرفع الإيصال. حدّث الحالة وأعد المحاولة إذا كان الدفع مستحقًا.",
+    ),
+    "paymentReceiptFileReadError": MessageLookupByLibrary.simpleMessage(
+      "تعذرت قراءة الصورة المحددة. اخترها مرة أخرى ثم أعد المحاولة.",
     ),
     "paymentReceiptFormatError": MessageLookupByLibrary.simpleMessage(
       "صور الإيصال المدعومة هي JPG وPNG فقط.",
@@ -506,6 +881,21 @@ class MessageLookup extends MessageLookupByLibrary {
     "paymentReceiptMissing": MessageLookupByLibrary.simpleMessage(
       "لم يتم إرجاع صورة إيصال لهذا الدفع.",
     ),
+    "paymentReceiptMultipartError": MessageLookupByLibrary.simpleMessage(
+      "تعذر تجهيز الإيصال للرفع. اختر الصورة مرة أخرى ثم أعد المحاولة.",
+    ),
+    "paymentReceiptNetworkError": MessageLookupByLibrary.simpleMessage(
+      "تعذر الاتصال لإرسال الإيصال. تحقق من اتصالك ثم أعد المحاولة.",
+    ),
+    "paymentReceiptNotEligibleError": MessageLookupByLibrary.simpleMessage(
+      "لا يمكن لهذا الحجز قبول إيصال آخر في الوقت الحالي.",
+    ),
+    "paymentReceiptNotFoundError": MessageLookupByLibrary.simpleMessage(
+      "تعذر العثور على هذا الحجز أو إيصال الدفع.",
+    ),
+    "paymentReceiptPayloadTooLargeError": MessageLookupByLibrary.simpleMessage(
+      "لم يتمكن الخادم من قبول صورة بهذا الحجم. اختر صورة أصغر.",
+    ),
     "paymentReceiptReplace": MessageLookupByLibrary.simpleMessage(
       "استبدال صورة الإيصال",
     ),
@@ -515,8 +905,14 @@ class MessageLookup extends MessageLookupByLibrary {
     "paymentReceiptSelectImage": MessageLookupByLibrary.simpleMessage(
       "اختر لقطة شاشة من إنستاباي",
     ),
+    "paymentReceiptServerError": MessageLookupByLibrary.simpleMessage(
+      "خدمة الإيصالات غير متاحة مؤقتًا. حاول مرة أخرى لاحقًا.",
+    ),
     "paymentReceiptSizeError": MessageLookupByLibrary.simpleMessage(
       "يجب ألا يتجاوز حجم صورة الإيصال 10 ميجابايت.",
+    ),
+    "paymentReceiptStatusRefreshError": MessageLookupByLibrary.simpleMessage(
+      "تم إرسال الإيصال، لكن تعذر تحديث حالة الحجز. أعد فتح الحجز للتحقق من حالته.",
     ),
     "paymentReceiptSubmit": MessageLookupByLibrary.simpleMessage(
       "إرسال الإيصال",
@@ -524,19 +920,35 @@ class MessageLookup extends MessageLookupByLibrary {
     "paymentReceiptSubmitted": MessageLookupByLibrary.simpleMessage(
       "تم إرسال الإيصال بنجاح. بانتظار مراجعة المسؤول.",
     ),
+    "paymentReceiptUnauthorizedError": MessageLookupByLibrary.simpleMessage(
+      "ربما انتهت صلاحية جلستك. سجّل الدخول مجددًا ثم أعد المحاولة.",
+    ),
+    "paymentReceiptUnsupportedMediaError": MessageLookupByLibrary.simpleMessage(
+      "تنسيق الصورة غير مدعوم من الخادم. اختر صورة JPG أو PNG.",
+    ),
     "paymentReceiptUploadError": MessageLookupByLibrary.simpleMessage(
       "تعذر إرسال الإيصال. حاول مرة أخرى.",
     ),
     "paymentReceiptUploading": MessageLookupByLibrary.simpleMessage(
       "جارٍ رفع الإيصال...",
     ),
+    "paymentReceiptValidationError": MessageLookupByLibrary.simpleMessage(
+      "لم يتمكن الخادم من قبول الإيصال. تحقق من الصورة وحاول مرة أخرى.",
+    ),
     "paymentRefunded": MessageLookupByLibrary.simpleMessage("مسترد"),
+    "paymentRejected": MessageLookupByLibrary.simpleMessage("تم رفض الإيصال"),
+    "paymentRequired": MessageLookupByLibrary.simpleMessage(
+      "أرسل إيصال إنستاباي قبل انتهاء مهلة الدفع.",
+    ),
     "paymentStatusLabel": MessageLookupByLibrary.simpleMessage("حالة الدفع"),
     "paymentUploadButton": MessageLookupByLibrary.simpleMessage(
       "الدفع عبر إنستاباي",
     ),
     "personalInfo": MessageLookupByLibrary.simpleMessage("المعلومات الشخصية"),
     "phone": MessageLookupByLibrary.simpleMessage("رقم الهاتف"),
+    "phoneAlreadyInUse": MessageLookupByLibrary.simpleMessage(
+      "رقم الهاتف هذا مسجل لحساب آخر بالفعل.",
+    ),
     "phoneProfileUnavailable": MessageLookupByLibrary.simpleMessage(
       "تعذّر تحميل بيانات ملفك الشخصي. يُرجى المحاولة مرة أخرى قبل تحديث رقمك.",
     ),
@@ -559,13 +971,20 @@ class MessageLookup extends MessageLookupByLibrary {
     "phoneUpdateValidationError": MessageLookupByLibrary.simpleMessage(
       "لم يتم قبول رقم الهاتف. تحقّق منه وحاول مرة أخرى.",
     ),
+    "previousMonth": MessageLookupByLibrary.simpleMessage("الشهر السابق"),
     "profileRefreshError": MessageLookupByLibrary.simpleMessage(
       "تعذّر تحديث ملفك الشخصي. تحقق من اتصالك وحاول مرة أخرى.",
     ),
     "propertiesLoadError": MessageLookupByLibrary.simpleMessage(
       "تعذر تحميل العقارات. تحقق من اتصالك وحاول مرة أخرى.",
     ),
-    "propertyCapacity": m4,
+    "propertyAmenitiesNotReturned": MessageLookupByLibrary.simpleMessage(
+      "لم يُرجع الخادم معرّفات المرافق الحالية؛ ستبقى المرافق دون تغيير.",
+    ),
+    "propertyCapacity": m5,
+    "propertyCoverUpdated": MessageLookupByLibrary.simpleMessage(
+      "تم تحديث صورة الغلاف.",
+    ),
     "propertyCreating": MessageLookupByLibrary.simpleMessage(
       "جارٍ إنشاء العقار…",
     ),
@@ -573,6 +992,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "لم يُرجع الخادم معرّف العقار. لن تتم إعادة الإنشاء تلقائيًا.",
     ),
     "propertyDescriptionLabel": MessageLookupByLibrary.simpleMessage("الوصف"),
+    "propertyDetailsRefreshError": MessageLookupByLibrary.simpleMessage(
+      "تعذر تحديث تفاصيل العقار.",
+    ),
     "propertyDetailsTitle": MessageLookupByLibrary.simpleMessage(
       "تفاصيل العقار",
     ),
@@ -582,7 +1004,25 @@ class MessageLookup extends MessageLookupByLibrary {
     "propertyFurnishedApartment": MessageLookupByLibrary.simpleMessage(
       "شقة مفروشة بالقرب من الخدمات",
     ),
+    "propertyImageDeleted": MessageLookupByLibrary.simpleMessage(
+      "تم حذف صورة العقار.",
+    ),
+    "propertyImageIdLabel": MessageLookupByLibrary.simpleMessage(
+      "معرّف الصورة",
+    ),
+    "propertyImageOrderHint": MessageLookupByLibrary.simpleMessage(
+      "افصل بين المعرّفات بفاصلة أو سطر جديد. يبدأ الترتيب من 0.",
+    ),
+    "propertyImageOrderLabel": MessageLookupByLibrary.simpleMessage(
+      "معرّفات الصور بالترتيب المطلوب",
+    ),
     "propertyImagesLabel": MessageLookupByLibrary.simpleMessage("صور العقار"),
+    "propertyImagesReordered": MessageLookupByLibrary.simpleMessage(
+      "تم تحديث ترتيب صور العقار.",
+    ),
+    "propertyImagesUploaded": MessageLookupByLibrary.simpleMessage(
+      "تم رفع صور العقار.",
+    ),
     "propertyLocationGiza": MessageLookupByLibrary.simpleMessage("الجيزة، مصر"),
     "propertyLocationNasrCity": MessageLookupByLibrary.simpleMessage(
       "مدينة نصر، مصر",
@@ -592,6 +1032,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "propertyModernApartment": MessageLookupByLibrary.simpleMessage(
       "شقة عصرية بإطلالة مميزة",
+    ),
+    "propertyResponseDetails": MessageLookupByLibrary.simpleMessage(
+      "تفاصيل العقار كما أعادها الخادم",
     ),
     "propertyStatusMissing": MessageLookupByLibrary.simpleMessage(
       "لم يُرجع الخادم الحالة النهائية للعقار.",
@@ -603,12 +1046,25 @@ class MessageLookup extends MessageLookupByLibrary {
       "جارٍ الإرسال للمراجعة…",
     ),
     "propertyTitleLabel": MessageLookupByLibrary.simpleMessage("عنوان العقار"),
+    "propertyUpdated": MessageLookupByLibrary.simpleMessage(
+      "تم تحديث بيانات العقار.",
+    ),
     "propertyUploading": MessageLookupByLibrary.simpleMessage(
       "جارٍ رفع الصور…",
     ),
     "propertyWorkflowError": MessageLookupByLibrary.simpleMessage(
-      "تعذرت العملية. راجع التفاصيل ثم حاول مرة أخرى.",
+      "تعذر تنفيذ إجراء العقار. تحقق من اتصالك وحاول مرة أخرى.",
     ),
+    "raiseDispute": MessageLookupByLibrary.simpleMessage("الإبلاغ عن مشكلة"),
+    "raiseDisputeReason": MessageLookupByLibrary.simpleMessage("اشرح المشكلة"),
+    "receiptApprovalAmount": MessageLookupByLibrary.simpleMessage(
+      "المبلغ المؤكد",
+    ),
+    "receiptApprovalDetailsTitle": MessageLookupByLibrary.simpleMessage(
+      "تأكيد إيصال الدفع",
+    ),
+    "receiptRejectionReason": MessageLookupByLibrary.simpleMessage("سبب الرفض"),
+    "refresh": MessageLookupByLibrary.simpleMessage("تحديث"),
     "refreshProfile": MessageLookupByLibrary.simpleMessage(
       "تحديث الملف الشخصي",
     ),
@@ -625,18 +1081,48 @@ class MessageLookup extends MessageLookupByLibrary {
       "إزالة من المفضلة",
     ),
     "removePropertyImage": MessageLookupByLibrary.simpleMessage("إزالة الصورة"),
+    "reorderPropertyImagesConfirmation": MessageLookupByLibrary.simpleMessage(
+      "هل تريد تطبيق ترتيب الصور الموضح؟",
+    ),
+    "reorderPropertyImagesTitle": MessageLookupByLibrary.simpleMessage(
+      "حفظ ترتيب الصور",
+    ),
     "requestBooking": MessageLookupByLibrary.simpleMessage("طلب حجز"),
+    "requiredField": MessageLookupByLibrary.simpleMessage("هذا الحقل مطلوب."),
     "resendCode": MessageLookupByLibrary.simpleMessage("إعادة إرسال الرمز"),
     "resetFilters": MessageLookupByLibrary.simpleMessage("إعادة ضبط الفلاتر"),
     "resetPassword": MessageLookupByLibrary.simpleMessage(
       "إعادة تعيين كلمة المرور",
+    ),
+    "resetPasswordDescription": MessageLookupByLibrary.simpleMessage(
+      "اختر كلمة مرور جديدة لحسابك.",
+    ),
+    "resetPasswordGenericError": MessageLookupByLibrary.simpleMessage(
+      "تعذرت إعادة تعيين كلمة المرور. حاول مجددًا.",
+    ),
+    "resetPasswordNetworkError": MessageLookupByLibrary.simpleMessage(
+      "تعذر الاتصال. تحقق من اتصالك وحاول مجددًا.",
+    ),
+    "resetPasswordRejected": MessageLookupByLibrary.simpleMessage(
+      "لم يُقبل الرمز أو كلمة المرور. تحقّق منهما وحاول مجددًا.",
+    ),
+    "resetPasswordServerError": MessageLookupByLibrary.simpleMessage(
+      "الخدمة غير متاحة مؤقتًا. حاول مجددًا لاحقًا.",
+    ),
+    "resolveDispute": MessageLookupByLibrary.simpleMessage("حسم نزاع"),
+    "resourceNotFoundError": MessageLookupByLibrary.simpleMessage(
+      "تعذر العثور على المورد المطلوب.",
     ),
     "retry": MessageLookupByLibrary.simpleMessage("إعادة المحاولة"),
     "roleRequired": MessageLookupByLibrary.simpleMessage(
       "اختر نوع الحساب للمتابعة.",
     ),
     "roomsLabel": MessageLookupByLibrary.simpleMessage("الغرف"),
+    "save": MessageLookupByLibrary.simpleMessage("حفظ"),
     "savePhoneNumber": MessageLookupByLibrary.simpleMessage("حفظ رقم الهاتف"),
+    "savePropertyChanges": MessageLookupByLibrary.simpleMessage(
+      "حفظ تعديلات العقار",
+    ),
     "search": MessageLookupByLibrary.simpleMessage("بحث..."),
     "selectBookingDates": MessageLookupByLibrary.simpleMessage(
       "اختر تاريخي تسجيل الوصول والمغادرة.",
@@ -645,12 +1131,38 @@ class MessageLookup extends MessageLookupByLibrary {
       "اختر تاريخي تسجيل الوصول والمغادرة.",
     ),
     "selectDate": MessageLookupByLibrary.simpleMessage("اختر التاريخ"),
+    "selectEvidenceFile": MessageLookupByLibrary.simpleMessage(
+      "اختيار ملف إثبات",
+    ),
+    "sendResetCode": MessageLookupByLibrary.simpleMessage(
+      "إرسال رمز إعادة التعيين",
+    ),
     "serviceFeeLabel": MessageLookupByLibrary.simpleMessage("رسوم الخدمة"),
+    "setCoverImage": MessageLookupByLibrary.simpleMessage("تعيين كغلاف"),
+    "setPropertyCoverConfirmation": MessageLookupByLibrary.simpleMessage(
+      "هل تريد تعيين هذه الصورة غلافًا للعقار؟",
+    ),
+    "setPropertyCoverTitle": MessageLookupByLibrary.simpleMessage(
+      "تعيين صورة الغلاف",
+    ),
+    "showPassword": MessageLookupByLibrary.simpleMessage("إظهار كلمة المرور"),
     "skip": MessageLookupByLibrary.simpleMessage("تخطي"),
+    "streetLabel": MessageLookupByLibrary.simpleMessage("الشارع (اختياري)"),
     "submitProperty": MessageLookupByLibrary.simpleMessage(
       "إنشاء وإرسال للمراجعة",
     ),
+    "transactionCurrency": MessageLookupByLibrary.simpleMessage("العملة"),
+    "transactionTimestamp": MessageLookupByLibrary.simpleMessage(
+      "تاريخ ووقت المعاملة",
+    ),
+    "transactionTimestampRequired": MessageLookupByLibrary.simpleMessage(
+      "اختر تاريخ ووقت المعاملة.",
+    ),
     "unknownStatus": MessageLookupByLibrary.simpleMessage("حالة غير معروفة"),
+    "updateInstapayIdentifier": MessageLookupByLibrary.simpleMessage(
+      "تحديث معرّف إنستاباي",
+    ),
+    "uploadPropertyImages": MessageLookupByLibrary.simpleMessage("رفع الصور"),
     "verify": MessageLookupByLibrary.simpleMessage("تحقق"),
   };
 }

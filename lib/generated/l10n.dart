@@ -115,6 +115,16 @@ class S {
     );
   }
 
+  /// `Couldn't save your onboarding progress. Please try again.`
+  String get onboardingSaveError {
+    return Intl.message(
+      'Couldn\'t save your onboarding progress. Please try again.',
+      name: 'onboardingSaveError',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Skip`
   String get skip {
     return Intl.message('Skip', name: 'skip', desc: '', args: []);
@@ -190,6 +200,86 @@ class S {
     );
   }
 
+  /// `Forgot password`
+  String get forgotPasswordTitle {
+    return Intl.message(
+      'Forgot password',
+      name: 'forgotPasswordTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Enter your email and we'll send you a code to reset your password.`
+  String get forgotPasswordDescription {
+    return Intl.message(
+      'Enter your email and we\'ll send you a code to reset your password.',
+      name: 'forgotPasswordDescription',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Send Reset Code`
+  String get sendResetCode {
+    return Intl.message(
+      'Send Reset Code',
+      name: 'sendResetCode',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Enter your email address.`
+  String get emailRequired {
+    return Intl.message(
+      'Enter your email address.',
+      name: 'emailRequired',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Enter a valid email address.`
+  String get invalidEmail {
+    return Intl.message(
+      'Enter a valid email address.',
+      name: 'invalidEmail',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Could not connect. Check your connection and try again.`
+  String get forgotPasswordNetworkError {
+    return Intl.message(
+      'Could not connect. Check your connection and try again.',
+      name: 'forgotPasswordNetworkError',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The service is temporarily unavailable. Please try again later.`
+  String get forgotPasswordServerError {
+    return Intl.message(
+      'The service is temporarily unavailable. Please try again later.',
+      name: 'forgotPasswordServerError',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `We couldn't send a reset code. Check your details and try again.`
+  String get forgotPasswordGenericError {
+    return Intl.message(
+      'We couldn\'t send a reset code. Check your details and try again.',
+      name: 'forgotPasswordGenericError',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Confirm Password`
   String get confirmPassword {
     return Intl.message(
@@ -205,6 +295,396 @@ class S {
     return Intl.message(
       'Reset Password',
       name: 'resetPassword',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Choose a new password for your account.`
+  String get resetPasswordDescription {
+    return Intl.message(
+      'Choose a new password for your account.',
+      name: 'resetPasswordDescription',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `New Password`
+  String get newPassword {
+    return Intl.message(
+      'New Password',
+      name: 'newPassword',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Enter a password.`
+  String get passwordRequired {
+    return Intl.message(
+      'Enter a password.',
+      name: 'passwordRequired',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Use at least 8 characters.`
+  String get passwordTooShort {
+    return Intl.message(
+      'Use at least 8 characters.',
+      name: 'passwordTooShort',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The passwords do not match.`
+  String get passwordMismatch {
+    return Intl.message(
+      'The passwords do not match.',
+      name: 'passwordMismatch',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Show password`
+  String get showPassword {
+    return Intl.message(
+      'Show password',
+      name: 'showPassword',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Hide password`
+  String get hidePassword {
+    return Intl.message(
+      'Hide password',
+      name: 'hidePassword',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Your password was reset. Sign in with your new password.`
+  String get passwordResetSuccess {
+    return Intl.message(
+      'Your password was reset. Sign in with your new password.',
+      name: 'passwordResetSuccess',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The email or password is incorrect.`
+  String get invalidCredentials {
+    return Intl.message(
+      'The email or password is incorrect.',
+      name: 'invalidCredentials',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `This email is already registered.`
+  String get emailAlreadyRegistered {
+    return Intl.message(
+      'This email is already registered.',
+      name: 'emailAlreadyRegistered',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Your email is not verified. Verify it to continue.`
+  String get emailNotVerified {
+    return Intl.message(
+      'Your email is not verified. Verify it to continue.',
+      name: 'emailNotVerified',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The password reset code is invalid or has expired. Please request a new code.`
+  String get invalidResetCode {
+    return Intl.message(
+      'The password reset code is invalid or has expired. Please request a new code.',
+      name: 'invalidResetCode',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The verification code is incorrect.`
+  String get invalidVerificationCode {
+    return Intl.message(
+      'The verification code is incorrect.',
+      name: 'invalidVerificationCode',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The verification code has expired. Request a new code.`
+  String get expiredVerificationCode {
+    return Intl.message(
+      'The verification code has expired. Request a new code.',
+      name: 'expiredVerificationCode',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The password does not meet the required rules. Use at least 8 characters.`
+  String get passwordValidationError {
+    return Intl.message(
+      'The password does not meet the required rules. Use at least 8 characters.',
+      name: 'passwordValidationError',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Please complete all required fields.`
+  String get missingRequiredFields {
+    return Intl.message(
+      'Please complete all required fields.',
+      name: 'missingRequiredFields',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `This phone number is already registered to another account.`
+  String get phoneAlreadyInUse {
+    return Intl.message(
+      'This phone number is already registered to another account.',
+      name: 'phoneAlreadyInUse',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Your session has expired. Please sign in again.`
+  String get expiredSessionError {
+    return Intl.message(
+      'Your session has expired. Please sign in again.',
+      name: 'expiredSessionError',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `You do not have permission to perform this action.`
+  String get forbiddenRequestError {
+    return Intl.message(
+      'You do not have permission to perform this action.',
+      name: 'forbiddenRequestError',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The requested resource could not be found.`
+  String get resourceNotFoundError {
+    return Intl.message(
+      'The requested resource could not be found.',
+      name: 'resourceNotFoundError',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `This request has already been submitted or is no longer valid.`
+  String get duplicateRequestError {
+    return Intl.message(
+      'This request has already been submitted or is no longer valid.',
+      name: 'duplicateRequestError',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Unable to connect. Please check your internet connection and try again.`
+  String get apiNetworkError {
+    return Intl.message(
+      'Unable to connect. Please check your internet connection and try again.',
+      name: 'apiNetworkError',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The request timed out. Please try again.`
+  String get apiTimeoutError {
+    return Intl.message(
+      'The request timed out. Please try again.',
+      name: 'apiTimeoutError',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The service is temporarily unavailable. Please try again later.`
+  String get apiServerError {
+    return Intl.message(
+      'The service is temporarily unavailable. Please try again later.',
+      name: 'apiServerError',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `We couldn't complete the request. Please try again.`
+  String get apiUnknownError {
+    return Intl.message(
+      'We couldn\'t complete the request. Please try again.',
+      name: 'apiUnknownError',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Change Password`
+  String get changePassword {
+    return Intl.message(
+      'Change Password',
+      name: 'changePassword',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Enter your current password and choose a new password.`
+  String get changePasswordDescription {
+    return Intl.message(
+      'Enter your current password and choose a new password.',
+      name: 'changePasswordDescription',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Current Password`
+  String get currentPassword {
+    return Intl.message(
+      'Current Password',
+      name: 'currentPassword',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Confirm New Password`
+  String get confirmNewPassword {
+    return Intl.message(
+      'Confirm New Password',
+      name: 'confirmNewPassword',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Password changed successfully.`
+  String get changePasswordSuccess {
+    return Intl.message(
+      'Password changed successfully.',
+      name: 'changePasswordSuccess',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The current password is incorrect.`
+  String get incorrectCurrentPassword {
+    return Intl.message(
+      'The current password is incorrect.',
+      name: 'incorrectCurrentPassword',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The password change was rejected. Check the password and try again.`
+  String get changePasswordValidationError {
+    return Intl.message(
+      'The password change was rejected. Check the password and try again.',
+      name: 'changePasswordValidationError',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Could not connect. Check your connection and try again.`
+  String get changePasswordNetworkError {
+    return Intl.message(
+      'Could not connect. Check your connection and try again.',
+      name: 'changePasswordNetworkError',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The service is temporarily unavailable. Please try again later.`
+  String get changePasswordServerError {
+    return Intl.message(
+      'The service is temporarily unavailable. Please try again later.',
+      name: 'changePasswordServerError',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Could not change your password. Please try again.`
+  String get changePasswordGenericError {
+    return Intl.message(
+      'Could not change your password. Please try again.',
+      name: 'changePasswordGenericError',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Could not connect. Check your connection and try again.`
+  String get resetPasswordNetworkError {
+    return Intl.message(
+      'Could not connect. Check your connection and try again.',
+      name: 'resetPasswordNetworkError',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The service is temporarily unavailable. Please try again later.`
+  String get resetPasswordServerError {
+    return Intl.message(
+      'The service is temporarily unavailable. Please try again later.',
+      name: 'resetPasswordServerError',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The code or password was not accepted. Check both and try again.`
+  String get resetPasswordRejected {
+    return Intl.message(
+      'The code or password was not accepted. Check both and try again.',
+      name: 'resetPasswordRejected',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `We couldn't reset your password. Please try again.`
+  String get resetPasswordGenericError {
+    return Intl.message(
+      'We couldn\'t reset your password. Please try again.',
+      name: 'resetPasswordGenericError',
       desc: '',
       args: [],
     );
@@ -355,6 +835,11 @@ class S {
     );
   }
 
+  /// `Continue`
+  String get continueButton {
+    return Intl.message('Continue', name: 'continueButton', desc: '', args: []);
+  }
+
   /// `Verify`
   String get verify {
     return Intl.message('Verify', name: 'verify', desc: '', args: []);
@@ -448,16 +933,6 @@ class S {
   /// `Map`
   String get map {
     return Intl.message('Map', name: 'map', desc: '', args: []);
-  }
-
-  /// `Notifications`
-  String get notifications {
-    return Intl.message(
-      'Notifications',
-      name: 'notifications',
-      desc: '',
-      args: [],
-    );
   }
 
   /// `Filters`
@@ -771,11 +1246,71 @@ class S {
     );
   }
 
-  /// `Your booking request was submitted.`
+  /// `Your booking was created. Payment is required before it can be sent for review.`
   String get bookingCreatedMessage {
     return Intl.message(
-      'Your booking request was submitted.',
+      'Your booking was created. Payment is required before it can be sent for review.',
       name: 'bookingCreatedMessage',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Complete payment`
+  String get completePayment {
+    return Intl.message(
+      'Complete payment',
+      name: 'completePayment',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Your booking is awaiting payment.`
+  String get awaitingHostDecision {
+    return Intl.message(
+      'Your booking is awaiting payment.',
+      name: 'awaitingHostDecision',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `You cannot book your own property.`
+  String get cannotBookOwnProperty {
+    return Intl.message(
+      'You cannot book your own property.',
+      name: 'cannotBookOwnProperty',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Awaiting payment`
+  String get bookingAwaitingPayment {
+    return Intl.message(
+      'Awaiting payment',
+      name: 'bookingAwaitingPayment',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Submit your InstaPay receipt before the payment window expires.`
+  String get paymentRequired {
+    return Intl.message(
+      'Submit your InstaPay receipt before the payment window expires.',
+      name: 'paymentRequired',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `This booking cannot accept another receipt right now.`
+  String get paymentReceiptNotEligibleError {
+    return Intl.message(
+      'This booking cannot accept another receipt right now.',
+      name: 'paymentReceiptNotEligibleError',
       desc: '',
       args: [],
     );
@@ -784,6 +1319,16 @@ class S {
   /// `Pending`
   String get bookingPending {
     return Intl.message('Pending', name: 'bookingPending', desc: '', args: []);
+  }
+
+  /// `Payment receipt under review`
+  String get bookingPendingPaymentReview {
+    return Intl.message(
+      'Payment receipt under review',
+      name: 'bookingPendingPaymentReview',
+      desc: '',
+      args: [],
+    );
   }
 
   /// `Confirmed`
@@ -806,6 +1351,21 @@ class S {
     );
   }
 
+  /// `Expired`
+  String get bookingExpired {
+    return Intl.message('Expired', name: 'bookingExpired', desc: '', args: []);
+  }
+
+  /// `Cancelled`
+  String get bookingCancelled {
+    return Intl.message(
+      'Cancelled',
+      name: 'bookingCancelled',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Held`
   String get paymentHeld {
     return Intl.message('Held', name: 'paymentHeld', desc: '', args: []);
@@ -818,6 +1378,78 @@ class S {
       name: 'paymentRefunded',
       desc: '',
       args: [],
+    );
+  }
+
+  /// `Awaiting receipt`
+  String get paymentAwaitingReceipt {
+    return Intl.message(
+      'Awaiting receipt',
+      name: 'paymentAwaitingReceipt',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Receipt under review`
+  String get paymentPendingReview {
+    return Intl.message(
+      'Receipt under review',
+      name: 'paymentPendingReview',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Payment collected`
+  String get paymentCollected {
+    return Intl.message(
+      'Payment collected',
+      name: 'paymentCollected',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Receipt rejected`
+  String get paymentRejected {
+    return Intl.message(
+      'Receipt rejected',
+      name: 'paymentRejected',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Manual review`
+  String get paymentManualReview {
+    return Intl.message(
+      'Manual review',
+      name: 'paymentManualReview',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Payment window expired`
+  String get paymentExpired {
+    return Intl.message(
+      'Payment window expired',
+      name: 'paymentExpired',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `{count, plural, one{1 receipt attempt remaining} other{{count} receipt attempts remaining}}`
+  String paymentReceiptAttemptsRemaining(num count) {
+    return Intl.plural(
+      count,
+      one: '1 receipt attempt remaining',
+      other: '$count receipt attempts remaining',
+      name: 'paymentReceiptAttemptsRemaining',
+      desc: '',
+      args: [count],
     );
   }
 
@@ -981,6 +1613,16 @@ class S {
     );
   }
 
+  /// `The booking service is temporarily unavailable. Please try again later.`
+  String get bookingServerError {
+    return Intl.message(
+      'The booking service is temporarily unavailable. Please try again later.',
+      name: 'bookingServerError',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Could not connect. Check your connection and try again.`
   String get bookingNetworkError {
     return Intl.message(
@@ -1041,6 +1683,36 @@ class S {
     );
   }
 
+  /// `Receipt rejection reason`
+  String get bookingPaymentRejectionReason {
+    return Intl.message(
+      'Receipt rejection reason',
+      name: 'bookingPaymentRejectionReason',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Booking rejection reason`
+  String get bookingRejectionReason {
+    return Intl.message(
+      'Booking rejection reason',
+      name: 'bookingRejectionReason',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The receipt was submitted, but the booking status could not be refreshed. Reopen this booking to check its status.`
+  String get paymentReceiptStatusRefreshError {
+    return Intl.message(
+      'The receipt was submitted, but the booking status could not be refreshed. Reopen this booking to check its status.',
+      name: 'paymentReceiptStatusRefreshError',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Booking requests`
   String get hostBookingsTitle {
     return Intl.message(
@@ -1076,16 +1748,6 @@ class S {
     return Intl.message('Guest', name: 'guestNameLabel', desc: '', args: []);
   }
 
-  /// `{hours} hours remaining to respond`
-  String bookingHoursRemaining(Object hours) {
-    return Intl.message(
-      '$hours hours remaining to respond',
-      name: 'bookingHoursRemaining',
-      desc: '',
-      args: [hours],
-    );
-  }
-
   /// `Accept booking request?`
   String get acceptBookingTitle {
     return Intl.message(
@@ -1106,10 +1768,10 @@ class S {
     );
   }
 
-  /// `The booking will be confirmed and the payment remains held.`
+  /// `This booking has passed Admin payment review. Accepting it confirms the booking.`
   String get acceptBookingConfirmation {
     return Intl.message(
-      'The booking will be confirmed and the payment remains held.',
+      'This booking has passed Admin payment review. Accepting it confirms the booking.',
       name: 'acceptBookingConfirmation',
       desc: '',
       args: [],
@@ -2176,10 +2838,10 @@ class S {
     );
   }
 
-  /// `The operation failed. Review the details and retry.`
+  /// `The property action couldn't be completed. Check your connection and try again.`
   String get propertyWorkflowError {
     return Intl.message(
-      'The operation failed. Review the details and retry.',
+      'The property action couldn\'t be completed. Check your connection and try again.',
       name: 'propertyWorkflowError',
       desc: '',
       args: [],
@@ -2466,6 +3128,211 @@ class S {
     );
   }
 
+  /// `Your Admin session has expired. Sign in again and retry.`
+  String get adminSessionExpired {
+    return Intl.message(
+      'Your Admin session has expired. Sign in again and retry.',
+      name: 'adminSessionExpired',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Could not connect to the server. Check your connection and retry.`
+  String get adminNetworkError {
+    return Intl.message(
+      'Could not connect to the server. Check your connection and retry.',
+      name: 'adminNetworkError',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `This payment or receipt could not be found.`
+  String get adminNotFoundError {
+    return Intl.message(
+      'This payment or receipt could not be found.',
+      name: 'adminNotFoundError',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `This payment has already changed. Refresh the pending list and try again.`
+  String get adminConflictError {
+    return Intl.message(
+      'This payment has already changed. Refresh the pending list and try again.',
+      name: 'adminConflictError',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The server rejected this decision. Refresh the payment details and try again.`
+  String get adminValidationError {
+    return Intl.message(
+      'The server rejected this decision. Refresh the payment details and try again.',
+      name: 'adminValidationError',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The payment review service is temporarily unavailable. Please try again.`
+  String get adminServerError {
+    return Intl.message(
+      'The payment review service is temporarily unavailable. Please try again.',
+      name: 'adminServerError',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The server returned an invalid receipt image address.`
+  String get adminInvalidImageUrl {
+    return Intl.message(
+      'The server returned an invalid receipt image address.',
+      name: 'adminInvalidImageUrl',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Guest email`
+  String get adminGuestEmailLabel {
+    return Intl.message(
+      'Guest email',
+      name: 'adminGuestEmailLabel',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Payment status`
+  String get adminPaymentStatusLabel {
+    return Intl.message(
+      'Payment status',
+      name: 'adminPaymentStatusLabel',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Booking status`
+  String get adminBookingStatusLabel {
+    return Intl.message(
+      'Booking status',
+      name: 'adminBookingStatusLabel',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Bookings`
+  String get adminBookingsTab {
+    return Intl.message(
+      'Bookings',
+      name: 'adminBookingsTab',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Bookings`
+  String get adminBookingsTitle {
+    return Intl.message(
+      'Bookings',
+      name: 'adminBookingsTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `There are no bookings.`
+  String get adminBookingsEmpty {
+    return Intl.message(
+      'There are no bookings.',
+      name: 'adminBookingsEmpty',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Could not load bookings. Please try again.`
+  String get adminBookingsLoadError {
+    return Intl.message(
+      'Could not load bookings. Please try again.',
+      name: 'adminBookingsLoadError',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Guest`
+  String get adminBookingGuestLabel {
+    return Intl.message(
+      'Guest',
+      name: 'adminBookingGuestLabel',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Booking details`
+  String get adminBookingDetailsTitle {
+    return Intl.message(
+      'Booking details',
+      name: 'adminBookingDetailsTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Receipt attempts`
+  String get adminBookingReceiptAttemptsLabel {
+    return Intl.message(
+      'Receipt attempts',
+      name: 'adminBookingReceiptAttemptsLabel',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Payment window expires`
+  String get adminBookingPaymentWindowLabel {
+    return Intl.message(
+      'Payment window expires',
+      name: 'adminBookingPaymentWindowLabel',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Payment rejection reason`
+  String get adminBookingPaymentRejectionLabel {
+    return Intl.message(
+      'Payment rejection reason',
+      name: 'adminBookingPaymentRejectionLabel',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Status`
+  String get adminStatusLabel {
+    return Intl.message('Status', name: 'adminStatusLabel', desc: '', args: []);
+  }
+
+  /// `Property`
+  String get adminPropertyLabel {
+    return Intl.message(
+      'Property',
+      name: 'adminPropertyLabel',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `This document was not provided.`
   String get adminDocumentMissing {
     return Intl.message(
@@ -2481,6 +3348,16 @@ class S {
     return Intl.message(
       'Could not load this image. Check your connection and retry.',
       name: 'adminImageLoadError',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `This receipt format cannot be previewed in the app.`
+  String get adminUnsupportedReceiptFormat {
+    return Intl.message(
+      'This receipt format cannot be previewed in the app.',
+      name: 'adminUnsupportedReceiptFormat',
       desc: '',
       args: [],
     );
@@ -2556,21 +3433,21 @@ class S {
     );
   }
 
-  /// `Transfer the exact booking amount through InstaPay, then upload a clear screenshot of the receipt.`
+  /// `Transfer the exact total shown above to this InstaPay recipient address, then upload a clear screenshot of your receipt.`
   String get instapayInstructions {
     return Intl.message(
-      'Transfer the exact booking amount through InstaPay, then upload a clear screenshot of the receipt.',
+      'Transfer the exact total shown above to this InstaPay recipient address, then upload a clear screenshot of your receipt.',
       name: 'instapayInstructions',
       desc: '',
       args: [],
     );
   }
 
-  /// `Official InstaPay account information is not configured in the app yet. Do not transfer funds until it is available.`
-  String get instapayConfigurationMissing {
+  /// `The payment destination was not provided by the server.`
+  String get paymentDestinationUnavailable {
     return Intl.message(
-      'Official InstaPay account information is not configured in the app yet. Do not transfer funds until it is available.',
-      name: 'instapayConfigurationMissing',
+      'The payment destination was not provided by the server.',
+      name: 'paymentDestinationUnavailable',
       desc: '',
       args: [],
     );
@@ -2701,6 +3578,1071 @@ class S {
     return Intl.message(
       'Could not open the selected image.',
       name: 'paymentReceiptImageError',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Opening gallery...`
+  String get paymentGalleryOpening {
+    return Intl.message(
+      'Opening gallery...',
+      name: 'paymentGalleryOpening',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Could not open the photo gallery. Please try again.`
+  String get paymentGalleryAccessError {
+    return Intl.message(
+      'Could not open the photo gallery. Please try again.',
+      name: 'paymentGalleryAccessError',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Photo access was denied. Allow access in your device settings and try again.`
+  String get paymentGalleryPermissionDenied {
+    return Intl.message(
+      'Photo access was denied. Allow access in your device settings and try again.',
+      name: 'paymentGalleryPermissionDenied',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Could not read the selected image. Choose it again and retry.`
+  String get paymentReceiptFileReadError {
+    return Intl.message(
+      'Could not read the selected image. Choose it again and retry.',
+      name: 'paymentReceiptFileReadError',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The receipt could not be prepared for upload. Choose the image again and retry.`
+  String get paymentReceiptMultipartError {
+    return Intl.message(
+      'The receipt could not be prepared for upload. Choose the image again and retry.',
+      name: 'paymentReceiptMultipartError',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Could not connect to submit the receipt. Check your connection and retry.`
+  String get paymentReceiptNetworkError {
+    return Intl.message(
+      'Could not connect to submit the receipt. Check your connection and retry.',
+      name: 'paymentReceiptNetworkError',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The server could not accept this receipt. Check the image and try again.`
+  String get paymentReceiptValidationError {
+    return Intl.message(
+      'The server could not accept this receipt. Check the image and try again.',
+      name: 'paymentReceiptValidationError',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Your session may have expired. Sign in again and retry.`
+  String get paymentReceiptUnauthorizedError {
+    return Intl.message(
+      'Your session may have expired. Sign in again and retry.',
+      name: 'paymentReceiptUnauthorizedError',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `This booking or payment receipt could not be found.`
+  String get paymentReceiptNotFoundError {
+    return Intl.message(
+      'This booking or payment receipt could not be found.',
+      name: 'paymentReceiptNotFoundError',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `This booking is no longer eligible for receipt upload. Refresh its status and try again if payment is still due.`
+  String get paymentReceiptConflictError {
+    return Intl.message(
+      'This booking is no longer eligible for receipt upload. Refresh its status and try again if payment is still due.',
+      name: 'paymentReceiptConflictError',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The server could not accept an image this large. Choose a smaller image.`
+  String get paymentReceiptPayloadTooLargeError {
+    return Intl.message(
+      'The server could not accept an image this large. Choose a smaller image.',
+      name: 'paymentReceiptPayloadTooLargeError',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The server does not accept this image format. Choose a JPG or PNG image.`
+  String get paymentReceiptUnsupportedMediaError {
+    return Intl.message(
+      'The server does not accept this image format. Choose a JPG or PNG image.',
+      name: 'paymentReceiptUnsupportedMediaError',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The receipt service is temporarily unavailable. Please try again later.`
+  String get paymentReceiptServerError {
+    return Intl.message(
+      'The receipt service is temporarily unavailable. Please try again later.',
+      name: 'paymentReceiptServerError',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `InstaPay recipient address`
+  String get instapayRecipientAddress {
+    return Intl.message(
+      'InstaPay recipient address',
+      name: 'instapayRecipientAddress',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Copy InstaPay address`
+  String get copyInstapayAddress {
+    return Intl.message(
+      'Copy InstaPay address',
+      name: 'copyInstapayAddress',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `InstaPay address copied.`
+  String get instapayAddressCopied {
+    return Intl.message(
+      'InstaPay address copied.',
+      name: 'instapayAddressCopied',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Confirm payment receipt`
+  String get receiptApprovalDetailsTitle {
+    return Intl.message(
+      'Confirm payment receipt',
+      name: 'receiptApprovalDetailsTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Confirmed amount`
+  String get receiptApprovalAmount {
+    return Intl.message(
+      'Confirmed amount',
+      name: 'receiptApprovalAmount',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Currency`
+  String get transactionCurrency {
+    return Intl.message(
+      'Currency',
+      name: 'transactionCurrency',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Transaction date and time`
+  String get transactionTimestamp {
+    return Intl.message(
+      'Transaction date and time',
+      name: 'transactionTimestamp',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `External transaction reference`
+  String get externalTransactionReference {
+    return Intl.message(
+      'External transaction reference',
+      name: 'externalTransactionReference',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Rejection reason`
+  String get receiptRejectionReason {
+    return Intl.message(
+      'Rejection reason',
+      name: 'receiptRejectionReason',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `This field is required.`
+  String get requiredField {
+    return Intl.message(
+      'This field is required.',
+      name: 'requiredField',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Enter a valid date and time.`
+  String get invalidTransactionTimestamp {
+    return Intl.message(
+      'Enter a valid date and time.',
+      name: 'invalidTransactionTimestamp',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Update InstaPay identifier`
+  String get updateInstapayIdentifier {
+    return Intl.message(
+      'Update InstaPay identifier',
+      name: 'updateInstapayIdentifier',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Your InstaPay identifier`
+  String get instapayIdentifierLabel {
+    return Intl.message(
+      'Your InstaPay identifier',
+      name: 'instapayIdentifierLabel',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `InstaPay identifier updated.`
+  String get instapayIdentifierSaved {
+    return Intl.message(
+      'InstaPay identifier updated.',
+      name: 'instapayIdentifierSaved',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Save`
+  String get save {
+    return Intl.message('Save', name: 'save', desc: '', args: []);
+  }
+
+  /// `Report a problem`
+  String get raiseDispute {
+    return Intl.message(
+      'Report a problem',
+      name: 'raiseDispute',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Describe the problem`
+  String get raiseDisputeReason {
+    return Intl.message(
+      'Describe the problem',
+      name: 'raiseDisputeReason',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Report a booking problem`
+  String get disputeDialogTitle {
+    return Intl.message(
+      'Report a booking problem',
+      name: 'disputeDialogTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Your report was submitted.`
+  String get disputeSubmitted {
+    return Intl.message(
+      'Your report was submitted.',
+      name: 'disputeSubmitted',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Enter a reason before submitting.`
+  String get disputeRequired {
+    return Intl.message(
+      'Enter a reason before submitting.',
+      name: 'disputeRequired',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Enter a valid amount.`
+  String get invalidAmountNumber {
+    return Intl.message(
+      'Enter a valid amount.',
+      name: 'invalidAmountNumber',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Manual review`
+  String get adminManualReviewTab {
+    return Intl.message(
+      'Manual review',
+      name: 'adminManualReviewTab',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `There are no payments waiting for manual review.`
+  String get adminManualReviewEmpty {
+    return Intl.message(
+      'There are no payments waiting for manual review.',
+      name: 'adminManualReviewEmpty',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Manage property`
+  String get manageHostPropertyTitle {
+    return Intl.message(
+      'Manage property',
+      name: 'manageHostPropertyTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Details`
+  String get editPropertyTab {
+    return Intl.message('Details', name: 'editPropertyTab', desc: '', args: []);
+  }
+
+  /// `Images`
+  String get managePropertyImagesTab {
+    return Intl.message(
+      'Images',
+      name: 'managePropertyImagesTab',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Availability`
+  String get manageAvailabilityTab {
+    return Intl.message(
+      'Availability',
+      name: 'manageAvailabilityTab',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Property details updated.`
+  String get propertyUpdated {
+    return Intl.message(
+      'Property details updated.',
+      name: 'propertyUpdated',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Property image deleted.`
+  String get propertyImageDeleted {
+    return Intl.message(
+      'Property image deleted.',
+      name: 'propertyImageDeleted',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Cover image updated.`
+  String get propertyCoverUpdated {
+    return Intl.message(
+      'Cover image updated.',
+      name: 'propertyCoverUpdated',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Property image order updated.`
+  String get propertyImagesReordered {
+    return Intl.message(
+      'Property image order updated.',
+      name: 'propertyImagesReordered',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Property images uploaded.`
+  String get propertyImagesUploaded {
+    return Intl.message(
+      'Property images uploaded.',
+      name: 'propertyImagesUploaded',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Property details could not be refreshed.`
+  String get propertyDetailsRefreshError {
+    return Intl.message(
+      'Property details could not be refreshed.',
+      name: 'propertyDetailsRefreshError',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `No amenities are available.`
+  String get noAmenitiesAvailable {
+    return Intl.message(
+      'No amenities are available.',
+      name: 'noAmenitiesAvailable',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Save property changes`
+  String get savePropertyChanges {
+    return Intl.message(
+      'Save property changes',
+      name: 'savePropertyChanges',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `District (optional)`
+  String get districtLabel {
+    return Intl.message(
+      'District (optional)',
+      name: 'districtLabel',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Street (optional)`
+  String get streetLabel {
+    return Intl.message(
+      'Street (optional)',
+      name: 'streetLabel',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Building number (optional)`
+  String get buildingNumberLabel {
+    return Intl.message(
+      'Building number (optional)',
+      name: 'buildingNumberLabel',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The API does not document an image list shape. Use image IDs exactly as returned in the property details.`
+  String get imageIdsUnavailableNote {
+    return Intl.message(
+      'The API does not document an image list shape. Use image IDs exactly as returned in the property details.',
+      name: 'imageIdsUnavailableNote',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Raw property details`
+  String get propertyResponseDetails {
+    return Intl.message(
+      'Raw property details',
+      name: 'propertyResponseDetails',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Image ID`
+  String get propertyImageIdLabel {
+    return Intl.message(
+      'Image ID',
+      name: 'propertyImageIdLabel',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Paste the image UUID from the property details.`
+  String get imageUuidHint {
+    return Intl.message(
+      'Paste the image UUID from the property details.',
+      name: 'imageUuidHint',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Enter a valid image UUID.`
+  String get invalidImageId {
+    return Intl.message(
+      'Enter a valid image UUID.',
+      name: 'invalidImageId',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Set cover image`
+  String get setPropertyCoverTitle {
+    return Intl.message(
+      'Set cover image',
+      name: 'setPropertyCoverTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Set this image as the property's cover image?`
+  String get setPropertyCoverConfirmation {
+    return Intl.message(
+      'Set this image as the property\'s cover image?',
+      name: 'setPropertyCoverConfirmation',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Set as cover`
+  String get setCoverImage {
+    return Intl.message(
+      'Set as cover',
+      name: 'setCoverImage',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Delete property image`
+  String get deletePropertyImageTitle {
+    return Intl.message(
+      'Delete property image',
+      name: 'deletePropertyImageTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `This image will be permanently removed from the property.`
+  String get deletePropertyImageConfirmation {
+    return Intl.message(
+      'This image will be permanently removed from the property.',
+      name: 'deletePropertyImageConfirmation',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Delete image`
+  String get deletePropertyImage {
+    return Intl.message(
+      'Delete image',
+      name: 'deletePropertyImage',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Image IDs in desired order`
+  String get propertyImageOrderLabel {
+    return Intl.message(
+      'Image IDs in desired order',
+      name: 'propertyImageOrderLabel',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Separate image UUIDs with a new line or comma. The first is order 0.`
+  String get propertyImageOrderHint {
+    return Intl.message(
+      'Separate image UUIDs with a new line or comma. The first is order 0.',
+      name: 'propertyImageOrderHint',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Enter unique, valid image UUIDs in the desired order.`
+  String get invalidImageOrder {
+    return Intl.message(
+      'Enter unique, valid image UUIDs in the desired order.',
+      name: 'invalidImageOrder',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Save image order`
+  String get reorderPropertyImagesTitle {
+    return Intl.message(
+      'Save image order',
+      name: 'reorderPropertyImagesTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Apply the image order shown above?`
+  String get reorderPropertyImagesConfirmation {
+    return Intl.message(
+      'Apply the image order shown above?',
+      name: 'reorderPropertyImagesConfirmation',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Upload images`
+  String get uploadPropertyImages {
+    return Intl.message(
+      'Upload images',
+      name: 'uploadPropertyImages',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Availability is read-only: the backend currently provides lookup only, with no availability update endpoint.`
+  String get availabilityReadOnlyNote {
+    return Intl.message(
+      'Availability is read-only: the backend currently provides lookup only, with no availability update endpoint.',
+      name: 'availabilityReadOnlyNote',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Previous month`
+  String get previousMonth {
+    return Intl.message(
+      'Previous month',
+      name: 'previousMonth',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Next month`
+  String get nextMonth {
+    return Intl.message('Next month', name: 'nextMonth', desc: '', args: []);
+  }
+
+  /// `Availability could not be loaded.`
+  String get availabilityLoadError {
+    return Intl.message(
+      'Availability could not be loaded.',
+      name: 'availabilityLoadError',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The backend returned no availability data for this month.`
+  String get availabilityEmpty {
+    return Intl.message(
+      'The backend returned no availability data for this month.',
+      name: 'availabilityEmpty',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Booking status`
+  String get hostBookingStatusLabel {
+    return Intl.message(
+      'Booking status',
+      name: 'hostBookingStatusLabel',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Enter the exact status to filter by`
+  String get hostBookingStatusHint {
+    return Intl.message(
+      'Enter the exact status to filter by',
+      name: 'hostBookingStatusHint',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Apply status filter`
+  String get applyStatusFilter {
+    return Intl.message(
+      'Apply status filter',
+      name: 'applyStatusFilter',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Clear filter`
+  String get clearStatusFilter {
+    return Intl.message(
+      'Clear filter',
+      name: 'clearStatusFilter',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `No booking requests match this status.`
+  String get noHostBookingsForFilter {
+    return Intl.message(
+      'No booking requests match this status.',
+      name: 'noHostBookingsForFilter',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Dashboard statistics`
+  String get adminDashboardTitle {
+    return Intl.message(
+      'Dashboard statistics',
+      name: 'adminDashboardTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The backend returned no dashboard statistics.`
+  String get dashboardStatsEmpty {
+    return Intl.message(
+      'The backend returned no dashboard statistics.',
+      name: 'dashboardStatsEmpty',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Refresh`
+  String get refresh {
+    return Intl.message('Refresh', name: 'refresh', desc: '', args: []);
+  }
+
+  /// `Financial queue`
+  String get adminFinancialQueueTitle {
+    return Intl.message(
+      'Financial queue',
+      name: 'adminFinancialQueueTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The backend returned no financial queue data.`
+  String get adminFinancialQueueEmpty {
+    return Intl.message(
+      'The backend returned no financial queue data.',
+      name: 'adminFinancialQueueEmpty',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The financial queue could not be loaded.`
+  String get adminFinancialLoadError {
+    return Intl.message(
+      'The financial queue could not be loaded.',
+      name: 'adminFinancialLoadError',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Type (optional)`
+  String get adminFinancialTypeFilter {
+    return Intl.message(
+      'Type (optional)',
+      name: 'adminFinancialTypeFilter',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Status (optional)`
+  String get adminFinancialStatusFilter {
+    return Intl.message(
+      'Status (optional)',
+      name: 'adminFinancialStatusFilter',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Apply filters`
+  String get applyFinancialFilters {
+    return Intl.message(
+      'Apply filters',
+      name: 'applyFinancialFilters',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The backend does not document the queue response fields. Data is shown as returned; copy the exact resource ID into an action form.`
+  String get financialQueueSchemaNote {
+    return Intl.message(
+      'The backend does not document the queue response fields. Data is shown as returned; copy the exact resource ID into an action form.',
+      name: 'financialQueueSchemaNote',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Execute payout`
+  String get executePayout {
+    return Intl.message(
+      'Execute payout',
+      name: 'executePayout',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Execute refund`
+  String get executeRefund {
+    return Intl.message(
+      'Execute refund',
+      name: 'executeRefund',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Resolve dispute`
+  String get resolveDispute {
+    return Intl.message(
+      'Resolve dispute',
+      name: 'resolveDispute',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Payout or refund ID`
+  String get financialResourceId {
+    return Intl.message(
+      'Payout or refund ID',
+      name: 'financialResourceId',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Dispute ID`
+  String get disputeIdLabel {
+    return Intl.message(
+      'Dispute ID',
+      name: 'disputeIdLabel',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Enter a valid UUID.`
+  String get invalidUuid {
+    return Intl.message(
+      'Enter a valid UUID.',
+      name: 'invalidUuid',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Resolution`
+  String get disputeResolutionLabel {
+    return Intl.message(
+      'Resolution',
+      name: 'disputeResolutionLabel',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Resolution notes`
+  String get disputeNotesLabel {
+    return Intl.message(
+      'Resolution notes',
+      name: 'disputeNotesLabel',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Amount (optional)`
+  String get financialAmountOptionalLabel {
+    return Intl.message(
+      'Amount (optional)',
+      name: 'financialAmountOptionalLabel',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Enter an amount of at least 0.01, or leave it empty.`
+  String get financialAmountInvalid {
+    return Intl.message(
+      'Enter an amount of at least 0.01, or leave it empty.',
+      name: 'financialAmountInvalid',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Recipient identifier`
+  String get financialRecipientIdentifierLabel {
+    return Intl.message(
+      'Recipient identifier',
+      name: 'financialRecipientIdentifierLabel',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Choose transaction date and time`
+  String get chooseTransactionTimestamp {
+    return Intl.message(
+      'Choose transaction date and time',
+      name: 'chooseTransactionTimestamp',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Choose the transaction date and time.`
+  String get transactionTimestampRequired {
+    return Intl.message(
+      'Choose the transaction date and time.',
+      name: 'transactionTimestampRequired',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Select evidence file`
+  String get selectEvidenceFile {
+    return Intl.message(
+      'Select evidence file',
+      name: 'selectEvidenceFile',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Select an evidence file before submitting.`
+  String get evidenceFileRequired {
+    return Intl.message(
+      'Select an evidence file before submitting.',
+      name: 'evidenceFileRequired',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The evidence file could not be opened.`
+  String get evidenceSelectionError {
+    return Intl.message(
+      'The evidence file could not be opened.',
+      name: 'evidenceSelectionError',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Confirm financial action`
+  String get confirmFinancialActionTitle {
+    return Intl.message(
+      'Confirm financial action',
+      name: 'confirmFinancialActionTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Are you sure you want to {action}? This request will be sent to the backend.`
+  String confirmFinancialActionMessage(Object action) {
+    return Intl.message(
+      'Are you sure you want to $action? This request will be sent to the backend.',
+      name: 'confirmFinancialActionMessage',
+      desc: '',
+      args: [action],
+    );
+  }
+
+  /// `The financial action completed successfully.`
+  String get financialActionSucceeded {
+    return Intl.message(
+      'The financial action completed successfully.',
+      name: 'financialActionSucceeded',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Confirm`
+  String get confirm {
+    return Intl.message('Confirm', name: 'confirm', desc: '', args: []);
+  }
+
+  /// `Existing amenity IDs were not returned; amenities are left unchanged.`
+  String get propertyAmenitiesNotReturned {
+    return Intl.message(
+      'Existing amenity IDs were not returned; amenities are left unchanged.',
+      name: 'propertyAmenitiesNotReturned',
       desc: '',
       args: [],
     );

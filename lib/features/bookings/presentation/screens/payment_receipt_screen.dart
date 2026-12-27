@@ -1,19 +1,25 @@
-import 'dart:io';
-
 import 'package:egypto/core/theming/app_colors.dart';
+import 'package:egypto/core/widgets/egypto_loading.dart';
 import 'package:egypto/features/bookings/data/models/booking_models.dart';
+import 'package:egypto/features/bookings/data/models/payment_receipt_error.dart';
+import 'package:egypto/features/bookings/data/models/payment_receipt_file.dart';
+import 'package:egypto/features/bookings/presentation/booking_error_localizer.dart';
+import 'package:egypto/features/bookings/presentation/booking_status_label.dart';
 import 'package:egypto/features/bookings/presentation/cubit/guest_booking_cubit.dart';
+import 'package:egypto/features/bookings/presentation/payment_status_label.dart';
 import 'package:egypto/generated/l10n.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:image_picker_android/image_picker_android.dart';
+import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
+import 'package:intl/intl.dart' as intl;
 
 class PaymentReceiptScreen extends StatefulWidget {
-  const PaymentReceiptScreen({
-    super.key,
-    required this.booking,
-  });
+  const PaymentReceiptScreen({super.key, required this.booking});
 
   final BookingDetails booking;
 
@@ -23,54 +29,209 @@ class PaymentReceiptScreen extends StatefulWidget {
 
 class _PaymentReceiptScreenState extends State<PaymentReceiptScreen> {
   final ImagePicker _picker = ImagePicker();
-  XFile? _selected;
+  PaymentReceiptFile? _selected;
+  bool _pickingImage = false;
 
   Future<void> _pickImage() async {
+    if (_pickingImage || _isUploading(context)) return;
+    setState(() => _pickingImage = true);
+    String fileName = '';
+    String extension = '';
     try {
-      final image = await _picker.pickImage(
-        source: ImageSource.gallery,
-        imageQuality: 90,
-        maxWidth: 2400,
-      );
+      final platform = ImagePickerPlatform.instance;
+      if (platform is ImagePickerAndroid) {
+        platform.useAndroidPhotoPicker = true;
+      }
+
+      XFile? image;
+      try {
+        image = await _picker.pickImage(
+          source: ImageSource.gallery,
+          imageQuality: 90,
+          maxWidth: 2400,
+        );
+      } on PlatformException catch (error) {
+        final failure =
+            error.code.toLowerCase().contains('denied') ||
+                error.code.toLowerCase().contains('permission')
+            ? PaymentReceiptFailure.galleryPermissionDenied
+            : PaymentReceiptFailure.galleryAccess;
+        _logGalleryFailure(failure, error, fileName: '', extension: '');
+        if (mounted) _showReceiptError(failure);
+        return;
+      } on Object catch (error) {
+        _logGalleryFailure(
+          PaymentReceiptFailure.galleryAccess,
+          error,
+          fileName: '',
+          extension: '',
+        );
+        if (mounted) {
+          _showReceiptError(PaymentReceiptFailure.galleryAccess);
+        }
+        return;
+      }
       if (image == null) return;
-      final length = await image.length();
-      final lowerName = image.name.toLowerCase();
-      if (!lowerName.endsWith('.jpg') &&
-          !lowerName.endsWith('.jpeg') &&
-          !lowerName.endsWith('.png')) {
-        if (mounted) _showMessage(S.of(context).paymentReceiptFormatError);
-        return;
-      }
-      if (length > 10 * 1024 * 1024) {
-        if (mounted) _showMessage(S.of(context).paymentReceiptSizeError);
-        return;
-      }
+
+      fileName = _safeFileName(image.name);
+      extension = _fileExtension(fileName);
+      _logGallerySelection(fileName, extension);
+      final receipt = await PaymentReceiptFile.fromXFile(image);
+      _logReceiptFile(receipt);
       if (!mounted) return;
-      setState(() => _selected = image);
-    } catch (_) {
+      setState(() => _selected = receipt);
+    } on PaymentReceiptException catch (error) {
+      _logReceiptFailure(error);
+      if (mounted) _showReceiptError(error.failure);
+    } on Object catch (error) {
+      _logGalleryFailure(
+        PaymentReceiptFailure.fileRead,
+        error,
+        fileName: fileName,
+        extension: extension,
+      );
       if (mounted) {
-        _showMessage(S.of(context).paymentReceiptImageError);
+        _showReceiptError(PaymentReceiptFailure.fileRead);
       }
+    } finally {
+      if (mounted) setState(() => _pickingImage = false);
     }
   }
 
   Future<void> _submit() async {
-    final image = _selected;
-    if (image == null) {
+    if (_isUploading(context)) return;
+    final receipt = _selected;
+    if (receipt == null) {
       _showMessage(S.of(context).paymentReceiptSelectFirst);
       return;
     }
-    final success = await context.read<BookingDetailsCubit>().submitReceipt(
+    final cubit = context.read<BookingDetailsCubit>();
+    final currentState = cubit.state;
+    if (currentState is BookingDetailsLoaded &&
+        !isPaymentReceiptUploadEligible(currentState.booking)) {
+      final booking = currentState.booking;
+      final message = isPaymentWindowExpired(booking)
+          ? S.of(context).paymentExpired
+          : booking.receiptAttempts != null && booking.receiptAttempts! >= 2
+          ? S.of(context).paymentReceiptAttemptsRemaining(0)
+          : isPaymentReceiptAwaitingReview(booking)
+          ? S.of(context).paymentReceiptSubmitted
+          : S.of(context).paymentReceiptNotEligibleError;
+      _showMessage(message);
+      return;
+    }
+    final success = await cubit.submitReceipt(
       bookingId: widget.booking.id,
-      filePath: image.path,
-      fileName: image.name,
+      receipt: receipt,
     );
     if (!mounted) return;
-    _showMessage(
-      success
-          ? S.of(context).paymentReceiptSubmitted
-          : S.of(context).paymentReceiptUploadError,
+    if (success) {
+      final state = cubit.state;
+      _showMessage(
+        state is BookingDetailsLoaded && state.statusRefreshError != null
+            ? S.of(context).paymentReceiptStatusRefreshError
+            : S.of(context).paymentReceiptSubmitted,
+      );
+    } else {
+      final state = cubit.state;
+      final failure = state is BookingDetailsLoaded ? state.uploadError : null;
+      if (failure is PaymentReceiptException) {
+        _showReceiptError(failure.failure);
+      } else {
+        _showReceiptError(PaymentReceiptFailure.unknown);
+      }
+    }
+  }
+
+  bool _isUploading(BuildContext context) {
+    final state = context.read<BookingDetailsCubit>().state;
+    return state is BookingDetailsLoaded &&
+        (state.uploading || state.receiptSubmitted);
+  }
+
+  void _logGallerySelection(String name, String extension) {
+    if (kDebugMode) {
+      debugPrint(
+        '[PaymentReceipt] gallery selected file=${_safeFileName(name)} '
+        'extension=$extension',
+      );
+    }
+  }
+
+  void _logReceiptFile(PaymentReceiptFile receipt) {
+    if (kDebugMode) {
+      debugPrint(
+        '[PaymentReceipt] image ready file=${_safeFileName(receipt.fileName)} '
+        'extension=${receipt.fileExtension} size=${receipt.sizeInBytes} '
+        'mime=${receipt.mimeType}',
+      );
+    }
+  }
+
+  void _logReceiptFailure(PaymentReceiptException error) {
+    if (!kDebugMode) return;
+    debugPrint(
+      '[PaymentReceipt] image rejected failure=${error.failure.name} '
+      'file=${_safeFileName(error.fileName ?? '')} '
+      'extension=${error.fileExtension ?? 'unknown'} '
+      'size=${error.fileSize ?? 'unknown'} '
+      'mime=${error.mimeType ?? 'unknown'}',
     );
+  }
+
+  void _logGalleryFailure(
+    PaymentReceiptFailure failure,
+    Object error, {
+    required String fileName,
+    required String extension,
+  }) {
+    if (!kDebugMode) return;
+    final code = error is PlatformException ? error.code : error.runtimeType;
+    debugPrint(
+      '[PaymentReceipt] gallery failure=${failure.name} '
+      'file=${_safeFileName(fileName)} extension=$extension code=$code',
+    );
+  }
+
+  String _safeFileName(String fileName) =>
+      fileName.replaceAll(RegExp(r'[\r\n]'), '_');
+
+  String _fileExtension(String fileName) {
+    final dot = fileName.lastIndexOf('.');
+    return dot < 0 ? '' : fileName.substring(dot + 1).toLowerCase();
+  }
+
+  String _dateTime(BuildContext context, DateTime value) =>
+      intl.DateFormat.yMMMd(Localizations.localeOf(context).toLanguageTag())
+          .add_jm()
+          .format(value.toLocal());
+
+  void _showReceiptError(PaymentReceiptFailure failure) {
+    final strings = S.of(context);
+    final message = switch (failure) {
+      PaymentReceiptFailure.galleryPermissionDenied =>
+        strings.paymentGalleryPermissionDenied,
+      PaymentReceiptFailure.galleryAccess => strings.paymentGalleryAccessError,
+      PaymentReceiptFailure.unsupportedFormat =>
+        strings.paymentReceiptFormatError,
+      PaymentReceiptFailure.fileTooLarge => strings.paymentReceiptSizeError,
+      PaymentReceiptFailure.fileRead => strings.paymentReceiptFileReadError,
+      PaymentReceiptFailure.multipartConstruction =>
+        strings.paymentReceiptMultipartError,
+      PaymentReceiptFailure.network => strings.paymentReceiptNetworkError,
+      PaymentReceiptFailure.validation => strings.paymentReceiptValidationError,
+      PaymentReceiptFailure.unauthorized =>
+        strings.paymentReceiptUnauthorizedError,
+      PaymentReceiptFailure.notFound => strings.paymentReceiptNotFoundError,
+      PaymentReceiptFailure.conflict => strings.paymentReceiptConflictError,
+      PaymentReceiptFailure.payloadTooLarge =>
+        strings.paymentReceiptPayloadTooLargeError,
+      PaymentReceiptFailure.unsupportedMediaType =>
+        strings.paymentReceiptUnsupportedMediaError,
+      PaymentReceiptFailure.server => strings.paymentReceiptServerError,
+      PaymentReceiptFailure.unknown => strings.paymentReceiptUploadError,
+    };
+    _showMessage(message);
   }
 
   void _showMessage(String message) {
@@ -82,16 +243,53 @@ class _PaymentReceiptScreenState extends State<PaymentReceiptScreen> {
   @override
   Widget build(BuildContext context) {
     final strings = S.of(context);
-    final booking = widget.booking;
-    final amount = booking.financialSnapshot.grossAmount;
     return Scaffold(
       appBar: AppBar(title: Text(strings.paymentInstructionsTitle)),
       body: SafeArea(
         child: BlocBuilder<BookingDetailsCubit, BookingDetailsState>(
           builder: (context, state) {
-            final uploading = state is BookingDetailsLoaded && state.uploading;
-            final progress =
-                state is BookingDetailsLoaded ? state.uploadProgress : null;
+            if (state is BookingDetailsLoading) {
+              return const Center(child: EgyptoLoadingScreen());
+            }
+            if (state is BookingDetailsFailure) {
+              return Center(
+                child: Padding(
+                  padding: EdgeInsets.all(24.r),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(bookingErrorMessage(context, state.error)),
+                      SizedBox(height: 12.h),
+                      FilledButton.icon(
+                        onPressed: () => context
+                            .read<BookingDetailsCubit>()
+                            .load(widget.booking.id),
+                        icon: const Icon(Icons.refresh_rounded),
+                        label: Text(strings.retry),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }
+            final loaded = state as BookingDetailsLoaded;
+            final booking = loaded.booking;
+            final amount = booking.financialSnapshot.grossAmount;
+            final paymentDestination = booking.instapayLink;
+            final uploading = loaded.uploading;
+            final status = booking.status?.trim().toLowerCase();
+            final isPendingReview = isPaymentReceiptAwaitingReview(booking);
+            final receiptSubmitted = loaded.receiptSubmitted || isPendingReview;
+            final isExpired = isPaymentWindowExpired(booking);
+            final attempts = booking.receiptAttempts;
+            final int? remainingAttempts = attempts == null
+                ? null
+                : attempts >= 2
+                ? 0
+                : 2 - attempts;
+            final canUpload =
+                isPaymentReceiptUploadEligible(booking) && !isExpired;
+            final progress = loaded.uploadProgress;
             return ListView(
               padding: EdgeInsets.fromLTRB(20.w, 16.h, 20.w, 30.h),
               children: [
@@ -111,6 +309,84 @@ class _PaymentReceiptScreenState extends State<PaymentReceiptScreen> {
                         SizedBox(height: 10.h),
                         Text(strings.instapayInstructions),
                         SizedBox(height: 10.h),
+                        Row(
+                          children: [
+                            Text('${strings.bookingStatusLabel}: '),
+                            Expanded(
+                              child: Text(
+                                bookingStatusLabel(strings, booking.status),
+                                textAlign: TextAlign.end,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (booking.paymentReceiptStatus != null) ...[
+                          SizedBox(height: 8.h),
+                          Row(
+                            children: [
+                              Text('${strings.paymentStatusLabel}: '),
+                              Expanded(
+                                child: Text(
+                                  paymentStatusLabel(
+                                    strings,
+                                    booking.paymentReceiptStatus,
+                                  ),
+                                  textAlign: TextAlign.end,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                        if (booking.paymentRejectionReason?.trim().isNotEmpty ==
+                            true) ...[
+                          SizedBox(height: 10.h),
+                          Text(
+                            '${strings.bookingPaymentRejectionReason}: ${booking.paymentRejectionReason!.trim()}',
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.error,
+                            ),
+                          ),
+                        ],
+                        if (booking.expiresAt != null) ...[
+                          SizedBox(height: 8.h),
+                          Text(
+                            '${strings.bookingExpiresAt}: ${_dateTime(context, booking.expiresAt!)}',
+                          ),
+                        ],
+                        if (isExpired) ...[
+                          SizedBox(height: 10.h),
+                          Text(
+                            strings.paymentExpired,
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.error,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                        if (remainingAttempts != null &&
+                            status == 'awaitingpayment' &&
+                            !isExpired &&
+                            !isPendingReview) ...[
+                          SizedBox(height: 8.h),
+                          Text(
+                            strings.paymentReceiptAttemptsRemaining(
+                              remainingAttempts,
+                            ),
+                          ),
+                        ],
+                        if (status == 'awaitingpayment' &&
+                            !isExpired &&
+                            booking.resubmissionAllowed == false) ...[
+                          SizedBox(height: 8.h),
+                          Text(strings.paymentReceiptNotEligibleError),
+                        ],
+                        SizedBox(height: 10.h),
                         if (amount != null)
                           Text(
                             '${strings.grossAmountLabel}: ${amount.toStringAsFixed(2)} ${strings.egp}',
@@ -119,16 +395,77 @@ class _PaymentReceiptScreenState extends State<PaymentReceiptScreen> {
                               color: AppColors.darkGlow,
                             ),
                           ),
+                        SizedBox(height: 8.h),
+                        Text(
+                          strings.instapayRecipientAddress,
+                          style: TextStyle(
+                            fontSize: 13.sp,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        SizedBox(height: 4.h),
+                        Container(
+                          padding: EdgeInsetsDirectional.fromSTEB(
+                            12.w,
+                            8.h,
+                            8.w,
+                            8.h,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Theme.of(context)
+                                .colorScheme
+                                .surfaceContainerHighest,
+                            borderRadius: BorderRadius.circular(12.r),
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Directionality(
+                                  textDirection: TextDirection.ltr,
+                                  child: paymentDestination == null
+                                      ? Text(
+                                          strings.paymentDestinationUnavailable,
+                                        )
+                                      : SelectableText(
+                                          paymentDestination,
+                                          style: TextStyle(
+                                            fontSize: 18.sp,
+                                            fontWeight: FontWeight.w700,
+                                            letterSpacing: 0.4,
+                                          ),
+                                        ),
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: strings.copyInstapayAddress,
+                                onPressed: paymentDestination == null
+                                    ? null
+                                    : () async {
+                                        await Clipboard.setData(
+                                          ClipboardData(
+                                            text: paymentDestination,
+                                          ),
+                                        );
+                                        if (context.mounted) {
+                                          ScaffoldMessenger.of(context)
+                                            ..hideCurrentSnackBar()
+                                            ..showSnackBar(
+                                              SnackBar(
+                                                content: Text(
+                                                  strings.instapayAddressCopied,
+                                                ),
+                                              ),
+                                            );
+                                        }
+                                      },
+                                icon: const Icon(Icons.copy_rounded),
+                              ),
+                            ],
+                          ),
+                        ),
                         Text(
                           '${strings.bookingReferenceLabel}: ${booking.id}',
                           style: TextStyle(fontSize: 12.sp),
-                        ),
-                        SizedBox(height: 10.h),
-                        Text(
-                          strings.instapayConfigurationMissing,
-                          style: TextStyle(
-                            color: Theme.of(context).colorScheme.error,
-                          ),
                         ),
                       ],
                     ),
@@ -140,20 +477,49 @@ class _PaymentReceiptScreenState extends State<PaymentReceiptScreen> {
                   child: Container(
                     height: 260.h,
                     width: double.infinity,
-                    color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                    color: Theme.of(context)
+                        .colorScheme
+                        .surfaceContainerHighest,
                     alignment: Alignment.center,
                     child: _selected == null
                         ? Text(strings.paymentReceiptSelectImage)
-                        : Image.file(
-                            File(_selected!.path),
-                            fit: BoxFit.contain,
-                          ),
+                        : Image.memory(_selected!.bytes, fit: BoxFit.contain),
                   ),
                 ),
                 SizedBox(height: 12.h),
+                if (receiptSubmitted)
+                  Card(
+                    child: Padding(
+                      padding: EdgeInsets.all(14.r),
+                      child: Text(strings.paymentReceiptSubmitted),
+                    ),
+                  ),
+                if (loaded.statusRefreshError != null)
+                  Card(
+                    color: Theme.of(context).colorScheme.errorContainer,
+                    child: Padding(
+                      padding: EdgeInsets.all(14.r),
+                      child: Text(strings.paymentReceiptStatusRefreshError),
+                    ),
+                  ),
                 OutlinedButton.icon(
-                  onPressed: uploading ? null : _pickImage,
-                  icon: const Icon(Icons.photo_library_outlined),
+                  onPressed:
+                      uploading ||
+                          _pickingImage ||
+                          receiptSubmitted ||
+                          !canUpload
+                      ? null
+                      : _pickImage,
+                  icon: _pickingImage
+                      ? SizedBox.square(
+                          dimension: 24.sp,
+                          child: EgyptoLoadingIndicator(
+                            size: 6,
+                            spacing: 2,
+                            color: Theme.of(context).colorScheme.onPrimary,
+                          ),
+                        )
+                      : const Icon(Icons.photo_library_outlined),
                   label: Text(
                     _selected == null
                         ? strings.paymentReceiptChoose
@@ -162,24 +528,25 @@ class _PaymentReceiptScreenState extends State<PaymentReceiptScreen> {
                 ),
                 if (progress != null && uploading) ...[
                   SizedBox(height: 12.h),
-                  LinearProgressIndicator(value: progress),
+                  Center(child: EgyptoLoadingIndicator(size: 10, spacing: 5)),
                 ],
                 SizedBox(height: 12.h),
                 FilledButton.icon(
-                  onPressed: uploading ? null : _submit,
+                  onPressed:
+                      uploading ||
+                          _pickingImage ||
+                          receiptSubmitted ||
+                          !canUpload
+                      ? null
+                      : _submit,
                   icon: uploading
-                      ? SizedBox.square(
-                          dimension: 18.sp,
-                          child: const CircularProgressIndicator(
-                            strokeWidth: 2,
-                          ),
+                      ? EgyptoLoadingIndicator(
+                          size: 7,
+                          spacing: 3,
+                          color: Theme.of(context).colorScheme.onPrimary,
                         )
                       : const Icon(Icons.upload_rounded),
-                  label: Text(
-                    uploading
-                        ? strings.paymentReceiptUploading
-                        : strings.paymentReceiptSubmit,
-                  ),
+                  label: Text(strings.paymentReceiptSubmit),
                 ),
               ],
             );

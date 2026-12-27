@@ -1,13 +1,17 @@
 import 'package:egypto/core/di/dependency_injection.dart';
+import 'package:egypto/core/navigation/app_route_observer.dart';
 import 'package:egypto/core/networking/api_constants.dart';
-import 'package:egypto/core/networking/api_error_handler.dart';
 import 'package:egypto/core/networking/api_service.dart';
 import 'package:egypto/core/theming/app_colors.dart';
+import 'package:egypto/core/widgets/egypto_loading.dart';
 import 'package:egypto/features/auth/login/persentation/cubit/login_cubit.dart';
 import 'package:egypto/features/auth/login/persentation/login_screen.dart';
 import 'package:egypto/features/bookings/data/models/booking_models.dart';
 import 'package:egypto/features/bookings/data/models/property_details.dart';
+import 'package:egypto/features/bookings/presentation/booking_status_label.dart';
+import 'package:egypto/features/bookings/presentation/booking_error_localizer.dart';
 import 'package:egypto/features/bookings/presentation/cubit/guest_booking_cubit.dart';
+import 'package:egypto/features/bookings/presentation/payment_status_label.dart';
 import 'package:egypto/features/bookings/presentation/screens/payment_receipt_screen.dart';
 import 'package:egypto/features/home/data/models/search_properties_page.dart';
 import 'package:egypto/features/my_account/data/models/user_profile_model.dart';
@@ -57,10 +61,13 @@ class _PropertyDetailsView extends StatefulWidget {
   State<_PropertyDetailsView> createState() => _PropertyDetailsViewState();
 }
 
-class _PropertyDetailsViewState extends State<_PropertyDetailsView> {
+class _PropertyDetailsViewState extends State<_PropertyDetailsView>
+    with RouteAware {
   UserProfileModel? _profile;
   DateTime? _checkIn;
   DateTime? _checkOut;
+  DateTime _calendarMonth = DateTime(DateTime.now().year, DateTime.now().month);
+  PageRoute<dynamic>? _subscribedRoute;
 
   @override
   void initState() {
@@ -72,6 +79,33 @@ class _PropertyDetailsViewState extends State<_PropertyDetailsView> {
   void didUpdateWidget(covariant _PropertyDetailsView oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.profile != widget.profile) _profile = widget.profile;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (route is PageRoute<dynamic> && route != _subscribedRoute) {
+      if (_subscribedRoute != null) appRouteObserver.unsubscribe(this);
+      appRouteObserver.subscribe(this, route);
+      _subscribedRoute = route;
+    }
+  }
+
+  @override
+  void didPopNext() {
+    final cubit = context.read<GuestBookingCubit>();
+    if (cubit.state is BookingCreated || cubit.state is BookingCreating) return;
+    cubit.loadAvailability(
+      month: _calendarMonth.month,
+      year: _calendarMonth.year,
+    );
+  }
+
+  @override
+  void dispose() {
+    appRouteObserver.unsubscribe(this);
+    super.dispose();
   }
 
   @override
@@ -95,10 +129,7 @@ class _PropertyDetailsViewState extends State<_PropertyDetailsView> {
           );
         }
         if (state is BookingFlowLoading) {
-          return Scaffold(
-            appBar: AppBar(),
-            body: const Center(child: CircularProgressIndicator()),
-          );
+          return Scaffold(appBar: AppBar(), body: const EgyptoLoadingScreen());
         }
         if (state is BookingFlowFailure && state.property == null) {
           return Scaffold(
@@ -133,144 +164,189 @@ class _PropertyDetailsViewState extends State<_PropertyDetailsView> {
 
         final isCreating = state is BookingCreating;
         final failure = state is BookingFlowFailure ? state.error : null;
-        return Scaffold(
-          appBar: AppBar(title: Text(S.of(context).propertyDetailsTitle)),
-          body: SafeArea(
-            child: Stack(
-              children: [
-                ListView(
-                  padding: EdgeInsets.fromLTRB(20.w, 12.h, 20.w, 30.h),
-                  children: [
-                    _PropertyImage(
-                      property: property,
-                      fallback: widget.property,
-                    ),
-                    SizedBox(height: 18.h),
-                    Text(
-                      property.title.isEmpty
-                          ? widget.property.title
-                          : property.title,
-                      style: TextStyle(
-                        color: theme.colorScheme.onSurface,
-                        fontSize: 24.sp,
-                        fontWeight: FontWeight.w700,
+        final availability = state is BookingPropertyLoaded
+            ? state.availability
+            : state is BookingFlowFailure
+            ? state.availability
+            : null;
+        final availabilityLoading = state is BookingPropertyLoaded
+            ? state.availabilityLoading
+            : state is BookingFlowFailure
+            ? state.availabilityLoading
+            : false;
+        final availabilityError = state is BookingPropertyLoaded
+            ? state.availabilityError
+            : state is BookingFlowFailure
+            ? state.availabilityError
+            : null;
+        final availabilityMonth = state is BookingPropertyLoaded
+            ? state.availabilityMonth
+            : state is BookingFlowFailure
+            ? state.availabilityMonth
+            : null;
+        final availabilityYear = state is BookingPropertyLoaded
+            ? state.availabilityYear
+            : state is BookingFlowFailure
+            ? state.availabilityYear
+            : null;
+        return EgyptoLoadingOverlay(
+          isLoading: isCreating,
+          child: Scaffold(
+            appBar: AppBar(title: Text(S.of(context).propertyDetailsTitle)),
+            body: SafeArea(
+              child: Stack(
+                children: [
+                  ListView(
+                    padding: EdgeInsets.fromLTRB(20.w, 12.h, 20.w, 30.h),
+                    children: [
+                      _PropertyImage(
+                        property: property,
+                        fallback: widget.property,
                       ),
-                    ),
-                    if (property.city?.isNotEmpty == true ||
-                        widget.property.city?.isNotEmpty == true) ...[
-                      SizedBox(height: 6.h),
+                      SizedBox(height: 18.h),
                       Text(
-                        _location(property, widget.property)!,
-                        style: TextStyle(
-                          color: theme.colorScheme.onSurfaceVariant,
-                          fontSize: 14.sp,
-                        ),
-                      ),
-                    ],
-                    if (property.address?.isNotEmpty == true) ...[
-                      SizedBox(height: 5.h),
-                      Text(
-                        property.address!,
-                        style: TextStyle(
-                          color: theme.colorScheme.onSurfaceVariant,
-                          fontSize: 13.sp,
-                        ),
-                      ),
-                    ],
-                    if (property.description?.isNotEmpty == true) ...[
-                      SizedBox(height: 14.h),
-                      Text(
-                        property.description!,
+                        property.title.isEmpty
+                            ? widget.property.title
+                            : property.title,
                         style: TextStyle(
                           color: theme.colorScheme.onSurface,
-                          height: 1.5,
-                          fontSize: 14.sp,
+                          fontSize: 24.sp,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
-                    ],
-                    if (property.guests != null) ...[
-                      SizedBox(height: 10.h),
-                      Text(
-                        S.of(context).propertyCapacity(property.guests!),
-                        style: TextStyle(
-                          color: theme.colorScheme.onSurfaceVariant,
-                          fontSize: 13.sp,
-                        ),
-                      ),
-                    ],
-                    SizedBox(height: 22.h),
-                    _sectionTitle(context, S.of(context).bookingDatesLabel),
-                    SizedBox(height: 10.h),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _dateButton(
-                            context,
-                            S.of(context).checkInDate,
-                            _checkIn,
-                            () => _selectCheckIn(context),
-                          ),
-                        ),
-                        SizedBox(width: 10.w),
-                        Expanded(
-                          child: _dateButton(
-                            context,
-                            S.of(context).checkOutDate,
-                            _checkOut,
-                            () => _selectCheckOut(context),
+                      if (property.city?.isNotEmpty == true ||
+                          widget.property.city?.isNotEmpty == true) ...[
+                        SizedBox(height: 6.h),
+                        Text(
+                          _location(property, widget.property)!,
+                          style: TextStyle(
+                            color: theme.colorScheme.onSurfaceVariant,
+                            fontSize: 14.sp,
                           ),
                         ),
                       ],
-                    ),
-                    if (_checkIn != null && _checkOut != null) ...[
-                      SizedBox(height: 12.h),
-                      Text(
-                        S
-                            .of(context)
-                            .bookingNights(
-                              _bookingNights(_checkIn!, _checkOut!),
+                      if (property.address?.isNotEmpty == true) ...[
+                        SizedBox(height: 5.h),
+                        Text(
+                          property.address!,
+                          style: TextStyle(
+                            color: theme.colorScheme.onSurfaceVariant,
+                            fontSize: 13.sp,
+                          ),
+                        ),
+                      ],
+                      if (property.description?.isNotEmpty == true) ...[
+                        SizedBox(height: 14.h),
+                        Text(
+                          property.description!,
+                          style: TextStyle(
+                            color: theme.colorScheme.onSurface,
+                            height: 1.5,
+                            fontSize: 14.sp,
+                          ),
+                        ),
+                      ],
+                      if (property.guests != null) ...[
+                        SizedBox(height: 10.h),
+                        Text(
+                          S.of(context).propertyCapacity(property.guests!),
+                          style: TextStyle(
+                            color: theme.colorScheme.onSurfaceVariant,
+                            fontSize: 13.sp,
+                          ),
+                        ),
+                      ],
+                      SizedBox(height: 22.h),
+                      _sectionTitle(context, S.of(context).bookingDatesLabel),
+                      SizedBox(height: 10.h),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _dateButton(
+                              context,
+                              S.of(context).checkInDate,
+                              _checkIn,
+                              null,
                             ),
-                        style: TextStyle(
-                          color: theme.colorScheme.onSurface,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 14.sp,
+                          ),
+                          SizedBox(width: 10.w),
+                          Expanded(
+                            child: _dateButton(
+                              context,
+                              S.of(context).checkOutDate,
+                              _checkOut,
+                              null,
+                            ),
+                          ),
+                        ],
+                      ),
+                      SizedBox(height: 12.h),
+                      _AvailabilityCalendar(
+                        availability: availability,
+                        loading: availabilityLoading,
+                        error: availabilityError,
+                        month: availabilityMonth,
+                        year: availabilityYear,
+                        checkIn: _checkIn,
+                        checkOut: _checkOut,
+                        onMonthChanged: (month, year) {
+                          _calendarMonth = DateTime(year, month);
+                          context.read<GuestBookingCubit>().loadAvailability(
+                            month: month,
+                            year: year,
+                          );
+                        },
+                        onDateSelected: (date) =>
+                            _selectCalendarDate(context, date),
+                        onRetry: () {
+                          final now = DateTime.now();
+                          context.read<GuestBookingCubit>().loadAvailability(
+                            month: availabilityMonth ?? now.month,
+                            year: availabilityYear ?? now.year,
+                          );
+                        },
+                      ),
+                      if (_checkIn != null && _checkOut != null) ...[
+                        SizedBox(height: 12.h),
+                        Text(
+                          S
+                              .of(context)
+                              .bookingNights(
+                                _bookingNights(_checkIn!, _checkOut!),
+                              ),
+                          style: TextStyle(
+                            color: theme.colorScheme.onSurface,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 14.sp,
+                          ),
                         ),
-                      ),
-                    ],
-                    if (property.nightlyPrice != null ||
-                        widget.property.nightlyPrice > 0) ...[
-                      SizedBox(height: 9.h),
-                      Text(
-                        '${S.of(context).egp} ${_money(context, property.nightlyPrice ?? widget.property.nightlyPrice)} / ${S.of(context).night}',
-                        textDirection: TextDirection.ltr,
-                        style: TextStyle(
-                          color: theme.colorScheme.primary,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 15.sp,
+                      ],
+                      if (property.nightlyPrice != null ||
+                          widget.property.nightlyPrice > 0) ...[
+                        SizedBox(height: 9.h),
+                        Text(
+                          '${S.of(context).egp} ${_money(context, property.nightlyPrice ?? widget.property.nightlyPrice)} / ${S.of(context).night}',
+                          textDirection: TextDirection.ltr,
+                          style: TextStyle(
+                            color: theme.colorScheme.primary,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 15.sp,
+                          ),
                         ),
-                      ),
+                      ],
+                      if (failure != null) ...[
+                        SizedBox(height: 14.h),
+                        _BookingFailureMessage(
+                          error: failure,
+                          onIdentityVerification: _openIdentityVerification,
+                        ),
+                      ],
+                      SizedBox(height: 22.h),
+                      _bookingAction(context, property, isCreating),
                     ],
-                    if (failure != null) ...[
-                      SizedBox(height: 14.h),
-                      _BookingFailureMessage(
-                        error: failure,
-                        onIdentityVerification: _openIdentityVerification,
-                      ),
-                    ],
-                    SizedBox(height: 22.h),
-                    _bookingAction(context, property, isCreating),
-                  ],
-                ),
-                if (isCreating)
-                  Positioned.fill(
-                    child: ColoredBox(
-                      color: theme.scaffoldBackgroundColor.withValues(
-                        alpha: 0.65,
-                      ),
-                      child: const Center(child: CircularProgressIndicator()),
-                    ),
                   ),
-              ],
+                ],
+              ),
             ),
           ),
         );
@@ -284,6 +360,21 @@ class _PropertyDetailsViewState extends State<_PropertyDetailsView> {
     bool isCreating,
   ) {
     final profile = _profile;
+    final hostId = property.hostId;
+    if (profile != null &&
+        profile.isHost &&
+        profile.id != null &&
+        hostId != null &&
+        hostId.trim().toLowerCase() == profile.id!.trim().toLowerCase()) {
+      return FilledButton(
+        onPressed: null,
+        style: FilledButton.styleFrom(
+          backgroundColor: AppColors.darkGlow,
+          padding: EdgeInsets.symmetric(vertical: 15.h),
+        ),
+        child: Text(S.of(context).cannotBookOwnProperty),
+      );
+    }
     return FilledButton(
       onPressed: isCreating
           ? null
@@ -325,46 +416,46 @@ class _PropertyDetailsViewState extends State<_PropertyDetailsView> {
     );
   }
 
-  Future<void> _selectCheckIn(BuildContext context) async {
+  Future<void> _selectCalendarDate(
+    BuildContext context,
+    DateTime selected,
+  ) async {
     final today = DateUtils.dateOnly(DateTime.now());
-    final selected = await showDatePicker(
-      context: context,
-      initialDate: _checkIn != null && !_checkIn!.isBefore(today)
-          ? _checkIn!
-          : today,
-      firstDate: today,
-      lastDate: DateTime(today.year + 2),
-    );
-    if (selected == null) return;
-    setState(() {
-      _checkIn = selected;
-      if (_checkOut != null && !_checkOut!.isAfter(selected)) {
+    final date = DateUtils.dateOnly(selected);
+    if (date.isBefore(today)) return;
+    final checkIn = _checkIn;
+    if (checkIn == null || _checkOut != null || !date.isAfter(checkIn)) {
+      setState(() {
+        _checkIn = date;
         _checkOut = null;
-      }
-    });
-  }
+      });
+      return;
+    }
 
-  Future<void> _selectCheckOut(BuildContext context) async {
-    final today = DateUtils.dateOnly(DateTime.now());
-    final firstDate = _checkIn == null
-        ? today
-        : DateTime(_checkIn!.year, _checkIn!.month, _checkIn!.day + 1);
-    final lastDate = _checkIn == null
-        ? DateTime(today.year + 2)
-        : DateTime(_checkIn!.year, _checkIn!.month, _checkIn!.day + 30);
-    final selected = await showDatePicker(
-      context: context,
-      initialDate:
-          _checkOut != null &&
-              !_checkOut!.isBefore(firstDate) &&
-              !_checkOut!.isAfter(lastDate)
-          ? _checkOut!
-          : firstDate,
-      firstDate: firstDate,
-      lastDate: lastDate,
-    );
-    if (selected == null) return;
-    setState(() => _checkOut = selected);
+    setState(() => _checkOut = date);
+    final nights = _bookingNights(checkIn, date);
+    if (nights > 30) {
+      setState(() => _checkOut = null);
+      _showMessage(S.of(context).bookingStayLengthInvalid);
+      return;
+    }
+
+    try {
+      final cubit = context.read<GuestBookingCubit>();
+      final result = await cubit.validateRangeAvailability(checkIn, date);
+      if (!context.mounted) return;
+      if (result == AvailabilityRangeResult.available) return;
+      setState(() => _checkOut = null);
+      _showMessage(
+        result == AvailabilityRangeResult.unavailable
+            ? S.of(context).bookingDatesUnavailable
+            : S.of(context).availabilityLoadError,
+      );
+    } catch (_) {
+      if (!context.mounted) return;
+      setState(() => _checkOut = null);
+      _showMessage(S.of(context).availabilityLoadError);
+    }
   }
 
   Future<bool> _validateDates(BuildContext context) async {
@@ -383,7 +474,28 @@ class _PropertyDetailsViewState extends State<_PropertyDetailsView> {
       _showMessage(strings.bookingStayLengthInvalid);
       return false;
     }
-    return true;
+    try {
+      final cubit = context.read<GuestBookingCubit>();
+      final result = await cubit.validateRangeAvailability(
+        _checkIn!,
+        _checkOut!,
+      );
+      if (!context.mounted) return false;
+      switch (result) {
+        case AvailabilityRangeResult.available:
+          return true;
+        case AvailabilityRangeResult.unavailable:
+          _showMessage(strings.bookingDatesUnavailable);
+          return false;
+        case AvailabilityRangeResult.unknown:
+          _showMessage(strings.availabilityLoadError);
+          return false;
+      }
+    } catch (_) {
+      if (!context.mounted) return false;
+      _showMessage(strings.availabilityLoadError);
+      return false;
+    }
   }
 
   Future<bool?> _confirmBooking(
@@ -566,18 +678,62 @@ class _BookingConfirmationView extends StatelessWidget {
             ],
           ),
           SizedBox(height: 22.h),
-          FilledButton.icon(
-            onPressed: () => Navigator.of(context).push<void>(
-              MaterialPageRoute<void>(
-                builder: (_) => BlocProvider(
-                  create: (_) => getIt<BookingDetailsCubit>()..load(booking.id),
-                  child: PaymentReceiptScreen(booking: booking),
+          if (isPaymentReceiptUploadEligible(booking)) ...[
+            FilledButton.icon(
+              onPressed: () => Navigator.of(context).push<void>(
+                MaterialPageRoute<void>(
+                  builder: (_) => BlocProvider(
+                    create: (_) =>
+                        getIt<BookingDetailsCubit>()..load(booking.id),
+                    child: PaymentReceiptScreen(booking: booking),
+                  ),
                 ),
               ),
+              icon: const Icon(Icons.receipt_long_rounded),
+              label: Text(strings.completePayment),
             ),
-            icon: const Icon(Icons.receipt_long_rounded),
-            label: Text(strings.paymentUploadButton),
-          ),
+            SizedBox(height: 10.h),
+          ] else if (isPaymentReceiptAwaitingReview(booking))
+            Text(
+              strings.paymentReceiptSubmitted,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: theme.colorScheme.onSurfaceVariant,
+                fontWeight: FontWeight.w600,
+              ),
+            )
+          else if (isPaymentWindowExpired(booking))
+            Text(
+              strings.paymentExpired,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: theme.colorScheme.onSurfaceVariant,
+                fontWeight: FontWeight.w600,
+              ),
+            )
+          else if (booking.status?.toLowerCase() == 'awaitingpayment')
+            Text(
+              booking.resubmissionAllowed == false
+                  ? strings.paymentReceiptNotEligibleError
+                  : booking.receiptAttempts != null &&
+                        booking.receiptAttempts! >= 2
+                  ? strings.paymentReceiptAttemptsRemaining(0)
+                  : strings.paymentRequired,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: theme.colorScheme.onSurfaceVariant,
+                fontWeight: FontWeight.w600,
+              ),
+            )
+          else
+            Text(
+              bookingStatusLabel(strings, booking.status),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: theme.colorScheme.onSurfaceVariant,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           SizedBox(height: 10.h),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(),
@@ -639,12 +795,11 @@ class _BookingFailureMessage extends StatelessWidget {
     final code = failure?.code;
     final message = switch (code) {
       'IdentityNotVerified' => strings.identityNotVerifiedForBooking,
+      'CannotBookOwnProperty' => strings.cannotBookOwnProperty,
       'DatesUnavailable' => strings.bookingDatesUnavailable,
       'PaymentFailed' => strings.bookingPaymentFailed,
       'ValidationFailed' => strings.bookingValidationFailed,
-      _ when failure?.statusCode == 403 => strings.bookingUnauthorized,
-      _ when failure?.statusCode == 409 => strings.bookingDatesUnavailable,
-      _ when failure?.statusCode == 400 => strings.bookingValidationFailed,
+      _ when failure != null => bookingApiErrorMessage(context, failure),
       _ => strings.bookingGenericError,
     };
     return Card(
@@ -697,7 +852,7 @@ Widget _dateButton(
   BuildContext context,
   String label,
   DateTime? date,
-  VoidCallback onTap,
+  VoidCallback? onTap,
 ) {
   final theme = Theme.of(context);
   return OutlinedButton(
@@ -724,6 +879,222 @@ Widget _dateButton(
     ),
   );
 }
+
+class _AvailabilityCalendar extends StatefulWidget {
+  const _AvailabilityCalendar({
+    required this.availability,
+    required this.loading,
+    required this.error,
+    required this.month,
+    required this.year,
+    required this.checkIn,
+    required this.checkOut,
+    required this.onMonthChanged,
+    required this.onDateSelected,
+    required this.onRetry,
+  });
+
+  final PropertyAvailability? availability;
+  final bool loading;
+  final Object? error;
+  final int? month;
+  final int? year;
+  final DateTime? checkIn;
+  final DateTime? checkOut;
+  final void Function(int month, int year) onMonthChanged;
+  final ValueChanged<DateTime> onDateSelected;
+  final VoidCallback onRetry;
+
+  @override
+  State<_AvailabilityCalendar> createState() => _AvailabilityCalendarState();
+}
+
+class _AvailabilityCalendarState extends State<_AvailabilityCalendar> {
+  late DateTime _month;
+
+  @override
+  void initState() {
+    super.initState();
+    final now = DateTime.now();
+    _month = DateTime(widget.year ?? now.year, widget.month ?? now.month);
+  }
+
+  void _shiftMonth(int direction) {
+    final next = DateTime(_month.year, _month.month + direction);
+    setState(() => _month = next);
+    widget.onMonthChanged(next.month, next.year);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = S.of(context);
+    final theme = Theme.of(context);
+    final locale = Localizations.localeOf(context).toLanguageTag();
+    final firstDay = DateTime(_month.year, _month.month);
+    final daysInMonth = DateTime(_month.year, _month.month + 1, 0).day;
+    final leadingDays = firstDay.weekday - 1;
+    final unavailable = widget.availability?.unavailableDates ?? const {};
+    final confirmed = widget.availability?.confirmedDates ?? const {};
+    final today = DateUtils.dateOnly(DateTime.now());
+
+    return Card(
+      child: Padding(
+        padding: EdgeInsets.all(14.r),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                IconButton(
+                  tooltip: strings.previousMonth,
+                  onPressed: widget.loading ? null : () => _shiftMonth(-1),
+                  icon: const Icon(Icons.chevron_left_rounded),
+                ),
+                Expanded(
+                  child: Text(
+                    intl.DateFormat.yMMMM(locale).format(_month),
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.titleMedium,
+                  ),
+                ),
+                IconButton(
+                  tooltip: strings.nextMonth,
+                  onPressed: widget.loading ? null : () => _shiftMonth(1),
+                  icon: const Icon(Icons.chevron_right_rounded),
+                ),
+              ],
+            ),
+            if (widget.loading)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 24),
+                child: EgyptoLoadingIndicator(),
+              )
+            else if (widget.error != null)
+              Padding(
+                padding: EdgeInsets.symmetric(vertical: 12.h),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        strings.availabilityLoadError,
+                        style: TextStyle(color: theme.colorScheme.error),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: widget.onRetry,
+                      tooltip: strings.retry,
+                      icon: const Icon(Icons.refresh_rounded),
+                    ),
+                  ],
+                ),
+              )
+            else if (widget.availability == null)
+              Padding(
+                padding: EdgeInsets.symmetric(vertical: 24.h),
+                child: Text(strings.availabilityEmpty),
+              )
+            else ...[
+              SizedBox(height: 8.h),
+              Row(
+                children: List.generate(7, (index) {
+                  final weekday = DateTime(2024, 1, index + 1);
+                  return Expanded(
+                    child: Text(
+                      intl.DateFormat.E(locale).format(weekday),
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.labelSmall,
+                    ),
+                  );
+                }),
+              ),
+              SizedBox(height: 6.h),
+              GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 7,
+                  mainAxisSpacing: 4,
+                  crossAxisSpacing: 4,
+                ),
+                itemCount: leadingDays + daysInMonth,
+                itemBuilder: (context, index) {
+                  if (index < leadingDays) {
+                    return const SizedBox.shrink();
+                  }
+                  final day = index - leadingDays + 1;
+                  final date = DateTime(_month.year, _month.month, day);
+                  final isUnavailable = unavailable.contains(date);
+                  final isConfirmed = confirmed.contains(date);
+                  final isPast = date.isBefore(today);
+                  final isCheckIn = _sameDate(date, widget.checkIn);
+                  final isCheckOut = _sameDate(date, widget.checkOut);
+                  final isInRange =
+                      widget.checkIn != null &&
+                      widget.checkOut != null &&
+                      date.isAfter(widget.checkIn!) &&
+                      date.isBefore(widget.checkOut!);
+                  final isToday = _sameDate(date, today);
+                  final enabled = !isUnavailable && !isConfirmed && !isPast;
+                  final background = isConfirmed
+                      ? theme.colorScheme.error.withValues(alpha: 0.16)
+                      : isUnavailable
+                      ? AppColors.darkGlow.withValues(alpha: 0.18)
+                      : isCheckIn || isCheckOut
+                      ? theme.colorScheme.primary
+                      : isInRange
+                      ? theme.colorScheme.primary.withValues(alpha: 0.12)
+                      : null;
+                  final foreground = isConfirmed
+                      ? theme.colorScheme.error
+                      : isUnavailable
+                      ? AppColors.darkGlow
+                      : isCheckIn || isCheckOut
+                      ? theme.colorScheme.onPrimary
+                      : theme.colorScheme.onSurface;
+                  return InkWell(
+                    onTap: enabled ? () => widget.onDateSelected(date) : null,
+                    borderRadius: BorderRadius.circular(8.r),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: background,
+                        borderRadius: BorderRadius.circular(8.r),
+                        border: isToday
+                            ? Border.all(
+                                color: theme.colorScheme.primary,
+                                width: 1.5,
+                              )
+                            : null,
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        '$day',
+                        style: TextStyle(
+                          color: isPast
+                              ? theme.colorScheme.onSurface.withValues(
+                                  alpha: 0.35,
+                                )
+                              : foreground,
+                          fontWeight: isCheckIn || isCheckOut
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+bool _sameDate(DateTime first, DateTime? second) =>
+    second != null &&
+    first.year == second.year &&
+    first.month == second.month &&
+    first.day == second.day;
 
 Widget _sectionTitle(BuildContext context, String label) => Text(
   label,
@@ -808,37 +1179,11 @@ String _money(BuildContext context, double amount) => intl.NumberFormat(
 ).format(amount);
 
 String _bookingStatusLabel(BuildContext context, String status) =>
-    switch (status.toLowerCase()) {
-      'pending' => S.of(context).bookingPending,
-      'confirmed' => S.of(context).bookingConfirmed,
-      'rejected' => S.of(context).bookingRejected,
-      _ => status,
-    };
+    bookingStatusLabel(S.of(context), status);
 
 String _paymentStatusLabel(BuildContext context, String status) =>
-    switch (status.toLowerCase()) {
-      'held' => S.of(context).paymentHeld,
-      'refunded' => S.of(context).paymentRefunded,
-      _ => status,
-    };
+    paymentStatusLabel(S.of(context), status);
 
 String _errorMessage(BuildContext context, Object error) {
-  final strings = S.of(context);
-  if (error is BookingApiException) {
-    return switch (error.statusCode) {
-      403 => strings.bookingUnauthorized,
-      404 => strings.bookingNotFound,
-      _ => strings.bookingGenericError,
-    };
-  }
-  if (error is AppException) {
-    return switch (error.errorType) {
-      AppErrorType.network ||
-      AppErrorType.timeout => strings.bookingNetworkError,
-      AppErrorType.unauthorized => strings.bookingUnauthorized,
-      AppErrorType.notFound => strings.bookingNotFound,
-      _ => strings.bookingGenericError,
-    };
-  }
-  return strings.bookingGenericError;
+  return bookingErrorMessage(context, error);
 }

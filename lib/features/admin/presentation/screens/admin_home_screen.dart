@@ -1,9 +1,16 @@
+import 'dart:typed_data';
+
 import 'package:egypto/core/di/dependency_injection.dart';
 import 'package:egypto/core/navigation/floating_bottom_nav_bar.dart';
 import 'package:egypto/core/networking/api_error_handler.dart';
 import 'package:egypto/core/theming/app_colors.dart';
+import 'package:egypto/core/widgets/egypto_loading.dart';
 import 'package:egypto/features/admin/presentation/cubit/admin_cubit.dart';
+import 'package:egypto/features/admin/data/models/admin_api_requests.dart';
+import 'package:egypto/features/admin/presentation/screens/admin_workflows_screen.dart';
+import 'package:egypto/features/admin/presentation/screens/admin_bookings_screen.dart';
 import 'package:egypto/features/admin/presentation/widgets/admin_document_image.dart';
+import 'package:egypto/features/bookings/presentation/payment_status_label.dart';
 import 'package:egypto/features/host_properties/screens/add_property_screen.dart';
 import 'package:egypto/features/my_account/data/models/user_profile_model.dart';
 import 'package:egypto/features/my_account/screens/my_account_screen.dart';
@@ -13,7 +20,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:intl/intl.dart' as intl;
 
-enum _AdminQueueKind { identity, properties, payments }
+enum _AdminQueueKind { identity, properties, payments, manualPayments }
 
 class AdminHomeScreen extends StatefulWidget {
   const AdminHomeScreen({
@@ -37,12 +44,16 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     _AdminQueueKind kind,
     String id,
   ) async {
-    if (kind == _AdminQueueKind.payments) {
+    if (kind == _AdminQueueKind.payments ||
+        kind == _AdminQueueKind.manualPayments) {
       await Navigator.of(context).push<bool>(
         MaterialPageRoute<bool>(
           builder: (_) => BlocProvider.value(
             value: context.read<AdminCubit>(),
-            child: _AdminPaymentReviewScreen(bookingId: id),
+            child: _AdminPaymentReviewScreen(
+              bookingId: id,
+              manualReview: kind == _AdminQueueKind.manualPayments,
+            ),
           ),
         ),
       );
@@ -66,7 +77,8 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
       create: (_) => getIt<AdminCubit>()
         ..loadPendingIdentity()
         ..loadPendingProperties()
-        ..loadPendingPayments(),
+        ..loadPendingPayments()
+        ..loadAdminBookings(),
       child: Builder(
         builder: (context) {
           final screens = <Widget>[
@@ -81,9 +93,15 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                   _openQueueDetails(context, _AdminQueueKind.properties, id),
             ),
             _AdminPaymentQueueScreen(
-              onOpenDetails: (id) =>
-                  _openQueueDetails(context, _AdminQueueKind.payments, id),
+              onOpenDetails: (id, manualReview) => _openQueueDetails(
+                context,
+                manualReview
+                    ? _AdminQueueKind.manualPayments
+                    : _AdminQueueKind.payments,
+                id,
+              ),
             ),
+            const AdminBookingsScreen(),
             AddPropertyScreen(
               profile: widget.profile,
               allowAdmin: true,
@@ -93,7 +111,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
               },
             ),
             MyAccountScreen(
-              isActive: _currentIndex == 4,
+              isActive: _currentIndex == 5,
               adminMode: true,
               onProfileChanged: widget.onProfileChanged,
             ),
@@ -122,6 +140,10 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                       FloatingBottomNavItem(
                         icon: const Icon(Icons.receipt_long_rounded),
                         label: strings.adminPendingPaymentsTab,
+                      ),
+                      FloatingBottomNavItem(
+                        icon: const Icon(Icons.event_note_rounded),
+                        label: strings.adminBookingsTab,
                       ),
                       FloatingBottomNavItem(
                         icon: const Icon(Icons.add_home_work_outlined),
@@ -169,7 +191,28 @@ class _AdminQueueScreen extends StatelessWidget {
             : strings.adminNoPendingProperties;
 
         return Scaffold(
-          appBar: AppBar(title: Text(title)),
+          appBar: AppBar(
+            title: Text(title),
+            actions: isIdentity
+                ? [
+                    IconButton(
+                      tooltip: strings.adminDashboardTitle,
+                      onPressed: () {
+                        final cubit = context.read<AdminCubit>();
+                        Navigator.of(context).push<void>(
+                          MaterialPageRoute<void>(
+                            builder: (_) => BlocProvider.value(
+                              value: cubit,
+                              child: const AdminDashboardScreen(),
+                            ),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.analytics_outlined),
+                    ),
+                  ]
+                : null,
+          ),
           body: _QueueContent(
             kind: kind,
             page: page,
@@ -195,132 +238,349 @@ class _AdminQueueScreen extends StatelessWidget {
       : context.read<AdminCubit>().loadPendingProperties(append: append);
 }
 
-class _AdminPaymentQueueScreen extends StatelessWidget {
+class _AdminPaymentQueueScreen extends StatefulWidget {
   const _AdminPaymentQueueScreen({required this.onOpenDetails});
 
-  final ValueChanged<String> onOpenDetails;
+  final void Function(String, bool) onOpenDetails;
+
+  @override
+  State<_AdminPaymentQueueScreen> createState() =>
+      _AdminPaymentQueueScreenState();
+}
+
+class _AdminPaymentQueueScreenState extends State<_AdminPaymentQueueScreen> {
+  bool _manualReview = false;
 
   @override
   Widget build(BuildContext context) {
     final strings = S.of(context);
     return BlocBuilder<AdminCubit, AdminState>(
       builder: (context, state) {
-        if (state.paymentsLoading && state.payments.isEmpty) {
+        final payments = _manualReview
+            ? state.manualReviewPayments
+            : state.payments;
+        final loading = _manualReview
+            ? state.manualReviewLoading
+            : state.paymentsLoading;
+        final error = _manualReview
+            ? state.manualReviewError
+            : state.paymentsError;
+        final load = _manualReview
+            ? context.read<AdminCubit>().loadManualReviewPayments
+            : context.read<AdminCubit>().loadPendingPayments;
+        if (loading && payments.isEmpty) {
           return Scaffold(
-            appBar: AppBar(title: Text(strings.adminPendingPaymentsTab)),
-            body: const Center(child: CircularProgressIndicator()),
+            appBar: AppBar(
+              title: Text(
+                _manualReview
+                    ? strings.adminManualReviewTab
+                    : strings.adminPendingPaymentsTab,
+              ),
+              actions: [_financialQueueAction(context, strings)],
+            ),
+            body: Column(
+              children: [
+                _queueSelector(context, strings),
+                const Expanded(child: EgyptoLoadingScreen()),
+              ],
+            ),
           );
         }
-        if (state.paymentsError != null && state.payments.isEmpty) {
+        if (error != null && payments.isEmpty) {
           return Scaffold(
-            appBar: AppBar(title: Text(strings.adminPendingPaymentsTab)),
-            body: _AdminErrorView(
-              message: _errorMessage(
-                context,
-                state.paymentsError,
-                strings.adminLoadError,
+            appBar: AppBar(
+              title: Text(
+                _manualReview
+                    ? strings.adminManualReviewTab
+                    : strings.adminPendingPaymentsTab,
               ),
-              onRetry: () =>
-                  context.read<AdminCubit>().loadPendingPayments(),
+              actions: [_financialQueueAction(context, strings)],
+            ),
+            body: Column(
+              children: [
+                _queueSelector(context, strings),
+                Expanded(
+                  child: _AdminErrorView(
+                    message: _errorMessage(
+                      context,
+                      error,
+                      strings.adminLoadError,
+                    ),
+                    onRetry: load,
+                  ),
+                ),
+              ],
             ),
           );
         }
         return Scaffold(
-          appBar: AppBar(title: Text(strings.adminPendingPaymentsTab)),
-          body: RefreshIndicator(
-            onRefresh: () =>
-                context.read<AdminCubit>().loadPendingPayments(),
-            child: state.payments.isEmpty
-                ? ListView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: EdgeInsets.all(24.r),
-                    children: [
-                      SizedBox(height: 300.h),
-                      Center(
-                        child: Text(strings.adminNoPendingPayments),
-                      ),
-                    ],
-                  )
-                : ListView.separated(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: EdgeInsets.fromLTRB(16.w, 12.h, 16.w, 120.h),
-                    itemCount: state.payments.length,
-                    separatorBuilder: (_, _) => SizedBox(height: 12.h),
-                    itemBuilder: (context, index) {
-                      final item = state.payments[index];
-                      final id = item['bookingId']?.toString() ??
-                          item['id']?.toString();
-                      final guest = _firstString(
-                        item,
-                        const ['guestName', 'guest', 'guestFullName', 'name'],
-                      );
-                      final property = _firstString(
-                        item,
-                        const ['propertyTitle', 'propertyName', 'title'],
-                      );
-                      final amount = item['amount'] ??
-                          item['grossAmount'] ??
-                          item['paymentAmount'];
-                      return Card(
-                        clipBehavior: Clip.antiAlias,
-                        child: InkWell(
-                          onTap: id == null ? null : () => onOpenDetails(id),
-                          child: Padding(
-                            padding: EdgeInsets.all(14.r),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  property ?? strings.adminPendingPaymentsTab,
-                                  style: TextStyle(
-                                    fontSize: 16.sp,
-                                    fontWeight: FontWeight.w700,
+          appBar: AppBar(
+            title: Text(
+              _manualReview
+                  ? strings.adminManualReviewTab
+                  : strings.adminPendingPaymentsTab,
+            ),
+            actions: [_financialQueueAction(context, strings)],
+          ),
+          body: Column(
+            children: [
+              _queueSelector(context, strings),
+              Expanded(
+                child: EgyptoRefreshIndicator(
+                  onRefresh: load,
+                  child: payments.isEmpty
+                      ? ListView(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: EdgeInsets.all(24.r),
+                          children: [
+                            SizedBox(height: 300.h),
+                            Center(
+                              child: Text(
+                                _manualReview
+                                    ? strings.adminManualReviewEmpty
+                                    : strings.adminNoPendingPayments,
+                              ),
+                            ),
+                          ],
+                        )
+                      : ListView.separated(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: EdgeInsets.fromLTRB(16.w, 12.h, 16.w, 120.h),
+                          itemCount:
+                              payments.length +
+                              (loading || error != null ? 1 : 0),
+                          separatorBuilder: (_, _) => SizedBox(height: 12.h),
+                          itemBuilder: (context, index) {
+                            if ((loading || error != null) && index == 0) {
+                              if (loading) {
+                                return const Center(
+                                  child: EgyptoLoadingIndicator(
+                                    size: 10,
+                                    spacing: 5,
+                                  ),
+                                );
+                              }
+                              return Text(
+                                _errorMessage(
+                                  context,
+                                  error,
+                                  strings.adminLoadError,
+                                ),
+                                style: TextStyle(
+                                  color: Theme.of(context).colorScheme.error,
+                                ),
+                              );
+                            }
+                            final itemIndex =
+                                index - (loading || error != null ? 1 : 0);
+                            final item = payments[itemIndex];
+                            final id = _paymentBookingId(item);
+                            final guestRecord = _firstMap(item, const [
+                              'guest',
+                              'user',
+                              'guestDetails',
+                            ]);
+                            final nestedGuestName = _firstString(
+                              guestRecord ?? const {},
+                              const ['fullName', 'displayName', 'name'],
+                            );
+                            final guestFirstName = _firstString(
+                              guestRecord ?? const {},
+                              const ['firstName'],
+                            );
+                            final guestLastName = _firstString(
+                              guestRecord ?? const {},
+                              const ['lastName'],
+                            );
+                            final guestNameParts = [
+                              ?guestFirstName,
+                              ?guestLastName,
+                            ].join(' ').trim();
+                            final guestName =
+                                _firstString(item, const [
+                                  'guestName',
+                                  'guestFullName',
+                                  'guestDisplayName',
+                                ]) ??
+                                nestedGuestName ??
+                                _scalarString(item['guest']) ??
+                                (guestNameParts.isEmpty
+                                    ? null
+                                    : guestNameParts);
+                            final guestEmail =
+                                _firstString(item, const ['guestEmail']) ??
+                                _firstString(guestRecord ?? const {}, const [
+                                  'email',
+                                ]) ??
+                                _scalarString(item['email']);
+                            final propertyRecord = _firstMap(item, const [
+                              'property',
+                              'propertyDetails',
+                            ]);
+                            final property =
+                                _firstString(item, const [
+                                  'propertyTitle',
+                                  'propertyName',
+                                ]) ??
+                                _firstString(propertyRecord ?? const {}, const [
+                                  'title',
+                                  'name',
+                                ]) ??
+                                _scalarString(item['title']);
+                            final amount = _firstValue(item, const [
+                              'grossAmount',
+                              'totalAmount',
+                              'paymentAmount',
+                              'amount',
+                            ]);
+                            final submittedAt = _firstString(item, const [
+                              'receiptSubmittedAt',
+                              'receiptUploadedAt',
+                              'paymentSubmittedAt',
+                              'submittedAt',
+                            ]);
+                            final paymentStatus = _firstString(item, const [
+                              'paymentStatus',
+                              'paymentReviewStatus',
+                              'receiptStatus',
+                              'reviewStatus',
+                            ]);
+                            return Card(
+                              clipBehavior: Clip.antiAlias,
+                              child: InkWell(
+                                onTap: id == null
+                                    ? null
+                                    : () => widget.onOpenDetails(
+                                        id,
+                                        _manualReview,
+                                      ),
+                                child: Padding(
+                                  padding: EdgeInsets.all(14.r),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        property ??
+                                            strings.adminPendingPaymentsTab,
+                                        style: TextStyle(
+                                          fontSize: 16.sp,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                      if (guestName != null) ...[
+                                        SizedBox(height: 5.h),
+                                        Text(
+                                          '${strings.guestNameLabel}: $guestName',
+                                        ),
+                                      ],
+                                      if (guestEmail != null) ...[
+                                        SizedBox(height: 5.h),
+                                        Text(
+                                          '${strings.adminGuestEmailLabel}: $guestEmail',
+                                        ),
+                                      ],
+                                      if (amount != null) ...[
+                                        SizedBox(height: 5.h),
+                                        Text(
+                                          '${strings.grossAmountLabel}: ${_formatAmount(amount)} ${strings.egp}',
+                                        ),
+                                      ],
+                                      if (paymentStatus != null) ...[
+                                        SizedBox(height: 5.h),
+                                        Text(
+                                          '${strings.adminPaymentStatusLabel}: ${paymentStatusLabel(strings, paymentStatus)}',
+                                        ),
+                                      ],
+                                      if (submittedAt != null) ...[
+                                        SizedBox(height: 5.h),
+                                        Text(
+                                          '${strings.adminSubmittedAt}: ${_formatPaymentSubmittedAt(submittedAt, Localizations.localeOf(context))}',
+                                        ),
+                                      ],
+                                      if (id != null) ...[
+                                        SizedBox(height: 5.h),
+                                        Text(
+                                          '${strings.bookingReferenceLabel}: $id',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ],
+                                    ],
                                   ),
                                 ),
-                                if (guest != null) ...[
-                                  SizedBox(height: 5.h),
-                                  Text('${strings.guestNameLabel}: $guest'),
-                                ],
-                                if (amount != null) ...[
-                                  SizedBox(height: 5.h),
-                                  Text(
-                                    '${strings.grossAmountLabel}: $amount ${strings.egp}',
-                                  ),
-                                ],
-                                if (id != null) ...[
-                                  SizedBox(height: 5.h),
-                                  Text(
-                                    '${strings.bookingReferenceLabel}: $id',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
+                              ),
+                            );
+                          },
                         ),
-                      );
-                    },
-                  ),
+                ),
+              ),
+            ],
           ),
         );
       },
     );
   }
+
+  Widget _financialQueueAction(BuildContext context, S strings) => IconButton(
+    tooltip: strings.adminFinancialQueueTitle,
+    onPressed: () {
+      final cubit = context.read<AdminCubit>();
+      Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => BlocProvider.value(
+            value: cubit,
+            child: const AdminFinancialScreen(),
+          ),
+        ),
+      );
+    },
+    icon: const Icon(Icons.account_balance_wallet_outlined),
+  );
+
+  Widget _queueSelector(BuildContext context, S strings) => Padding(
+    padding: EdgeInsets.fromLTRB(16.w, 8.h, 16.w, 0),
+    child: SegmentedButton<bool>(
+      segments: [
+        ButtonSegment<bool>(
+          value: false,
+          label: Text(strings.adminPendingPaymentsTab),
+        ),
+        ButtonSegment<bool>(
+          value: true,
+          label: Text(strings.adminManualReviewTab),
+        ),
+      ],
+      selected: {_manualReview},
+      onSelectionChanged: (selection) {
+        final manualReview = selection.first;
+        if (manualReview == _manualReview) return;
+        setState(() => _manualReview = manualReview);
+        if (manualReview) {
+          context.read<AdminCubit>().loadManualReviewPayments();
+        } else {
+          context.read<AdminCubit>().loadPendingPayments();
+        }
+      },
+    ),
+  );
 }
 
 class _AdminPaymentReviewScreen extends StatefulWidget {
-  const _AdminPaymentReviewScreen({required this.bookingId});
+  const _AdminPaymentReviewScreen({
+    required this.bookingId,
+    required this.manualReview,
+  });
 
   final String bookingId;
+  final bool manualReview;
 
   @override
   State<_AdminPaymentReviewScreen> createState() =>
       _AdminPaymentReviewScreenState();
 }
 
-class _AdminPaymentReviewScreenState
-    extends State<_AdminPaymentReviewScreen> {
+class _AdminPaymentReviewScreenState extends State<_AdminPaymentReviewScreen> {
   @override
   void initState() {
     super.initState();
@@ -329,32 +589,43 @@ class _AdminPaymentReviewScreenState
 
   Future<bool> _confirmAndReview(bool approve) async {
     final strings = S.of(context);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(approve ? strings.adminApprove : strings.adminReject),
-        content: Text(
-          approve
-              ? strings.adminApproveConfirmation
-              : strings.adminRejectConfirmation,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: Text(strings.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(approve ? strings.adminApprove : strings.adminReject),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return false;
+    final ConfirmReceiptRequest? approvalRequest;
+    final RejectReceiptRequest? rejectionRequest;
+    if (approve) {
+      approvalRequest = await _promptReceiptApproval(context);
+      rejectionRequest = null;
+      if (approvalRequest == null) return false;
+    } else {
+      final reason = await _promptReceiptRejection(context);
+      approvalRequest = null;
+      if (reason == null) return false;
+      rejectionRequest = RejectReceiptRequest(reason: reason);
+    }
+    if (!mounted) return false;
     final cubit = context.read<AdminCubit>();
-    final success = approve
-        ? await cubit.approvePayment(widget.bookingId)
-        : await cubit.rejectPayment(widget.bookingId);
+    final success = switch ((widget.manualReview, approve)) {
+      (false, true) => await cubit.approvePayment(
+        widget.bookingId,
+        approvalRequest!,
+      ),
+      (false, false) => await cubit.rejectPayment(
+        widget.bookingId,
+        rejectionRequest!,
+      ),
+      (true, true) => await cubit.acceptManualReviewPayment(
+        widget.bookingId,
+        AcceptManualReviewRequest(
+          acceptedAmount: approvalRequest!.actualAmount,
+          currency: approvalRequest.currency,
+          transactionTimestamp: approvalRequest.transactionTimestamp,
+          externalReference: approvalRequest.externalReference,
+        ),
+      ),
+      (true, false) => await cubit.rejectManualReviewPayment(
+        widget.bookingId,
+        RejectManualFinancialReviewRequest(reason: rejectionRequest!.reason),
+      ),
+    };
     if (!mounted) return false;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -363,7 +634,11 @@ class _AdminPaymentReviewScreenState
               ? (approve
                     ? strings.adminApproveSuccess
                     : strings.adminRejectSuccess)
-              : strings.adminActionError,
+              : _errorMessage(
+                  context,
+                  cubit.state.actionError,
+                  strings.adminActionError,
+                ),
         ),
       ),
     );
@@ -377,20 +652,13 @@ class _AdminPaymentReviewScreenState
     return BlocBuilder<AdminCubit, AdminState>(
       builder: (context, state) {
         final detail = state.paymentDetail;
-        final receiptPath = detail == null
-            ? null
-            : _firstString(detail, const [
-                'receiptUrl',
-                'url',
-                'viewUrl',
-                'fileUrl',
-                'path',
-                'storageKey',
-              ]);
+        final receiptAvailable = detail?['receiptAvailable'] == true;
+        final receiptBytes = detail?['receiptBytes'];
+        final receiptContentType = detail?['contentType'];
         return Scaffold(
           appBar: AppBar(title: Text(strings.adminPaymentReviewTitle)),
           body: state.paymentDetailLoading
-              ? const Center(child: CircularProgressIndicator())
+              ? const EgyptoLoadingScreen()
               : state.paymentDetailError != null
               ? _AdminErrorView(
                   message: _errorMessage(
@@ -398,9 +666,9 @@ class _AdminPaymentReviewScreenState
                     state.paymentDetailError,
                     strings.adminDetailsError,
                   ),
-                  onRetry: () => context
-                      .read<AdminCubit>()
-                      .loadPaymentReceipt(widget.bookingId),
+                  onRetry: () => context.read<AdminCubit>().loadPaymentReceipt(
+                    widget.bookingId,
+                  ),
                 )
               : Column(
                   children: [
@@ -409,24 +677,22 @@ class _AdminPaymentReviewScreenState
                         padding: EdgeInsets.fromLTRB(16.w, 12.h, 16.w, 16.h),
                         children: [
                           if (detail != null) ...[
-                            for (final entry in detail.entries)
-                              if (!_isReceiptKey(entry.key) &&
-                                  entry.value != null &&
-                                  entry.value is! Map &&
-                                  entry.value is! List)
+                            for (final entry in _flatten(detail))
+                              if (!_isReceiptKey(entry.$1))
                                 _DetailValue(
-                                  label: entry.key,
-                                  value: entry.value.toString(),
+                                  label: _fieldLabel(context, entry.$1),
+                                  value: entry.$2,
                                 ),
                           ],
-                          if (receiptPath != null) ...[
+                          if (receiptAvailable &&
+                              receiptBytes is Uint8List) ...[
                             SizedBox(height: 12.h),
-                            AdminDocumentImage(
+                            AdminPaymentReceiptDocument(
                               label: strings.paymentReceiptLabel,
-                              path: receiptPath,
-                              loadImage: (path) => context
-                                  .read<AdminCubit>()
-                                  .loadPaymentReceiptImage(path),
+                              bytes: receiptBytes,
+                              contentType: receiptContentType is String
+                                  ? receiptContentType
+                                  : null,
                             ),
                           ] else
                             _DocumentMissingText(
@@ -470,9 +736,163 @@ class _AdminPaymentReviewScreenState
   }
 }
 
-bool _isReceiptKey(String key) =>
-    const {'receiptUrl', 'url', 'viewUrl', 'fileUrl', 'path', 'storageKey'}
-        .contains(key);
+Future<ConfirmReceiptRequest?> _promptReceiptApproval(
+  BuildContext context,
+) async {
+  final strings = S.of(context);
+  final amount = TextEditingController();
+  final currency = TextEditingController();
+  final timestamp = TextEditingController();
+  final externalReference = TextEditingController();
+  final formKey = GlobalKey<FormState>();
+  try {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(strings.receiptApprovalDetailsTitle),
+        content: Form(
+          key: formKey,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextFormField(
+                  controller: amount,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: InputDecoration(
+                    labelText: strings.receiptApprovalAmount,
+                  ),
+                  validator: (value) {
+                    final number = double.tryParse(value?.trim() ?? '');
+                    return number == null || !number.isFinite
+                        ? strings.invalidAmountNumber
+                        : null;
+                  },
+                ),
+                TextFormField(
+                  controller: currency,
+                  decoration: InputDecoration(
+                    labelText: strings.transactionCurrency,
+                  ),
+                  validator: (value) => value?.trim().isNotEmpty == true
+                      ? null
+                      : strings.requiredField,
+                ),
+                TextFormField(
+                  controller: timestamp,
+                  keyboardType: TextInputType.datetime,
+                  decoration: InputDecoration(
+                    labelText: strings.transactionTimestamp,
+                  ),
+                  validator: (value) =>
+                      DateTime.tryParse(value?.trim() ?? '') == null
+                      ? strings.invalidTransactionTimestamp
+                      : null,
+                ),
+                TextFormField(
+                  controller: externalReference,
+                  decoration: InputDecoration(
+                    labelText: strings.externalTransactionReference,
+                  ),
+                  validator: (value) => value?.trim().isNotEmpty == true
+                      ? null
+                      : strings.requiredField,
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(strings.cancel),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (formKey.currentState?.validate() == true) {
+                Navigator.pop(dialogContext, true);
+              }
+            },
+            child: Text(strings.adminApprove),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return null;
+    return ConfirmReceiptRequest(
+      actualAmount: double.parse(amount.text.trim()),
+      currency: currency.text.trim(),
+      transactionTimestamp: DateTime.parse(timestamp.text.trim())
+          .toUtc()
+          .toIso8601String(),
+      externalReference: externalReference.text.trim(),
+    );
+  } finally {
+    amount.dispose();
+    currency.dispose();
+    timestamp.dispose();
+    externalReference.dispose();
+  }
+}
+
+Future<String?> _promptReceiptRejection(BuildContext context) async {
+  final strings = S.of(context);
+  final reason = TextEditingController();
+  final formKey = GlobalKey<FormState>();
+  try {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(strings.adminReject),
+        content: Form(
+          key: formKey,
+          child: TextFormField(
+            controller: reason,
+            autofocus: true,
+            minLines: 2,
+            maxLines: 5,
+            decoration: InputDecoration(
+              labelText: strings.receiptRejectionReason,
+            ),
+            validator: (value) =>
+                value?.trim().isNotEmpty == true ? null : strings.requiredField,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(strings.cancel),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (formKey.currentState?.validate() == true) {
+                Navigator.pop(dialogContext, true);
+              }
+            },
+            child: Text(strings.adminReject),
+          ),
+        ],
+      ),
+    );
+    return confirmed == true ? reason.text.trim() : null;
+  } finally {
+    reason.dispose();
+  }
+}
+
+bool _isReceiptKey(String key) => const {
+  'receipturl',
+  'url',
+  'viewurl',
+  'fileurl',
+  'path',
+  'storagekey',
+  'receiptbytes',
+  'contenttype',
+  'receiptavailable',
+}.contains(key.split('.').last.toLowerCase());
 
 class _DocumentMissingText extends StatelessWidget {
   const _DocumentMissingText({required this.message});
@@ -482,12 +902,7 @@ class _DocumentMissingText extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: EdgeInsets.symmetric(vertical: 24.h),
-    child: Center(
-      child: Text(
-        message,
-        textAlign: TextAlign.center,
-      ),
-    ),
+    child: Center(child: Text(message, textAlign: TextAlign.center)),
   );
 }
 
@@ -519,7 +934,7 @@ class _QueueContent extends StatelessWidget {
     final strings = S.of(context);
     final items = page?.items as List<Map<String, dynamic>>? ?? const [];
     if (loading && page == null) {
-      return const Center(child: CircularProgressIndicator());
+      return const EgyptoLoadingScreen();
     }
     if (error != null && page == null) {
       return _AdminErrorView(
@@ -527,7 +942,7 @@ class _QueueContent extends StatelessWidget {
         onRetry: onRetry,
       );
     }
-    return RefreshIndicator(
+    return EgyptoRefreshIndicator(
       onRefresh: onRefresh,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -572,9 +987,10 @@ class _QueueContent extends StatelessWidget {
               child: OutlinedButton.icon(
                 onPressed: loading ? null : onLoadMore,
                 icon: loading
-                    ? SizedBox.square(
-                        dimension: 16.sp,
-                        child: const CircularProgressIndicator(strokeWidth: 2),
+                    ? EgyptoLoadingIndicator(
+                        size: 7,
+                        spacing: 3,
+                        color: Theme.of(context).colorScheme.onPrimary,
                       )
                     : const Icon(Icons.expand_more_rounded),
                 label: Text(strings.loadMore),
@@ -788,7 +1204,7 @@ class _AdminReviewDetailsScreenState extends State<_AdminReviewDetailsScreen> {
         return Scaffold(
           appBar: AppBar(title: Text(title)),
           body: state.detailLoading
-              ? const Center(child: CircularProgressIndicator())
+              ? const EgyptoLoadingScreen()
               : !hasDetails
               ? _AdminErrorView(
                   message:
@@ -903,8 +1319,12 @@ class _AdminReviewDetailsScreenState extends State<_AdminReviewDetailsScreen> {
                                 icon: state.processing
                                     ? SizedBox.square(
                                         dimension: 16.sp,
-                                        child: const CircularProgressIndicator(
-                                          strokeWidth: 2,
+                                        child: EgyptoLoadingIndicator(
+                                          size: 4,
+                                          spacing: 1,
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .onPrimary,
                                         ),
                                       )
                                     : const Icon(Icons.check_rounded),
@@ -1070,10 +1490,21 @@ class _AdminErrorView extends StatelessWidget {
   );
 }
 
-String _errorMessage(BuildContext context, Object? error, String fallback) =>
-    error == AppErrorType.unauthorized || error == AppErrorType.forbidden
-    ? S.of(context).adminUnauthorized
-    : fallback;
+String _errorMessage(BuildContext context, Object? error, String fallback) {
+  final strings = S.of(context);
+  if (error is! AppErrorType) return fallback;
+  return switch (error) {
+    AppErrorType.unauthorized => strings.adminSessionExpired,
+    AppErrorType.forbidden => strings.adminUnauthorized,
+    AppErrorType.network || AppErrorType.timeout => strings.adminNetworkError,
+    AppErrorType.notFound => strings.adminNotFoundError,
+    AppErrorType.conflict => strings.adminConflictError,
+    AppErrorType.validation ||
+    AppErrorType.invalidUpload => strings.adminValidationError,
+    AppErrorType.server => strings.adminServerError,
+    AppErrorType.profileUnavailable || AppErrorType.unknown => fallback,
+  };
+}
 
 String? _recordId(Map<String, dynamic> record, _AdminQueueKind kind) {
   final value = kind == _AdminQueueKind.identity
@@ -1082,14 +1513,91 @@ String? _recordId(Map<String, dynamic> record, _AdminQueueKind kind) {
   return value is String && value.trim().isNotEmpty ? value.trim() : null;
 }
 
+String? _paymentBookingId(Map<String, dynamic> payment) {
+  for (final key in ['bookingId', 'id']) {
+    final value = payment[key];
+    if (value is String && value.trim().isNotEmpty) return value.trim();
+  }
+  final booking = _firstMap(payment, const ['booking']);
+  final id = booking?['id'];
+  return id is String && id.trim().isNotEmpty ? id.trim() : null;
+}
+
 String? _firstString(Map<String, dynamic> record, List<String> keys) {
   for (final key in keys) {
     final value = record[key];
-    if (value != null && value.toString().trim().isNotEmpty) {
-      return value.toString();
+    if (value is String && value.trim().isNotEmpty) return value.trim();
+    if (value is num) return value.toString();
+    if (value is Map) {
+      final nested = _firstString(Map<String, dynamic>.from(value), const [
+        'fullName',
+        'displayName',
+        'name',
+        'email',
+        'title',
+        'url',
+        'viewUrl',
+        'fileUrl',
+        'path',
+        'storageKey',
+        'id',
+      ]);
+      if (nested != null) return nested;
+    }
+  }
+  for (final value in record.values) {
+    if (value is Map) {
+      final nested = _firstString(Map<String, dynamic>.from(value), keys);
+      if (nested != null) return nested;
     }
   }
   return null;
+}
+
+String? _scalarString(Object? value) {
+  if (value is String && value.trim().isNotEmpty) return value.trim();
+  return null;
+}
+
+Object? _firstValue(Map<String, dynamic> record, List<String> keys) {
+  for (final key in keys) {
+    final value = record[key];
+    if (value is String || value is num) return value;
+    if (value is Map) {
+      final nested = _firstValue(Map<String, dynamic>.from(value), keys);
+      if (nested != null) return nested;
+    }
+  }
+  for (final value in record.values) {
+    if (value is Map) {
+      final nested = _firstValue(Map<String, dynamic>.from(value), keys);
+      if (nested != null) return nested;
+    }
+  }
+  return null;
+}
+
+Map<String, dynamic>? _firstMap(
+  Map<String, dynamic> record,
+  List<String> keys,
+) {
+  for (final key in keys) {
+    final value = record[key];
+    if (value is Map) return Map<String, dynamic>.from(value);
+  }
+  for (final value in record.values) {
+    if (value is Map) {
+      final nested = _firstMap(Map<String, dynamic>.from(value), keys);
+      if (nested != null) return nested;
+    }
+  }
+  return null;
+}
+
+String _formatAmount(Object amount) {
+  if (amount is num) return amount.toStringAsFixed(2);
+  final parsed = num.tryParse(amount.toString());
+  return parsed?.toStringAsFixed(2) ?? amount.toString();
 }
 
 List<(String, String)> _imageEntries(Map<String, dynamic> record) =>
@@ -1143,11 +1651,58 @@ String _formatDate(Object value) {
       : intl.DateFormat.yMMMd().format(date.toLocal());
 }
 
+String _formatPaymentSubmittedAt(String value, Locale locale) {
+  final date = DateTime.tryParse(value);
+  return date == null
+      ? value
+      : intl.DateFormat.yMMMd(locale.toString())
+            .add_jm()
+            .format(date.toLocal());
+}
+
 String _fieldLabel(BuildContext context, String key) {
   final normalized = key.split('.').last.replaceAll(RegExp(r'\s\d+$'), '');
+  final lowerKey = key.toLowerCase();
+  if (normalized.toLowerCase() == 'status') {
+    if (lowerKey.startsWith('booking.')) {
+      return S.of(context).adminBookingStatusLabel;
+    }
+    if (lowerKey.contains('payment') || lowerKey.contains('receipt')) {
+      return S.of(context).adminPaymentStatusLabel;
+    }
+    return S.of(context).adminStatusLabel;
+  }
   switch (normalized.toLowerCase()) {
     case 'title':
-      return S.of(context).propertyTitleLabel;
+    case 'propertytitle':
+    case 'propertyname':
+      return S.of(context).adminPropertyLabel;
+    case 'bookingid':
+    case 'bookingreference':
+      return S.of(context).bookingReferenceLabel;
+    case 'guestname':
+    case 'guestfullname':
+    case 'guestdisplayname':
+      return S.of(context).guestNameLabel;
+    case 'guestemail':
+      return S.of(context).adminGuestEmailLabel;
+    case 'paymentstatus':
+    case 'paymentreviewstatus':
+    case 'receiptstatus':
+    case 'reviewstatus':
+      return S.of(context).adminPaymentStatusLabel;
+    case 'bookingstatus':
+      return S.of(context).adminBookingStatusLabel;
+    case 'grossamount':
+    case 'totalamount':
+    case 'paymentamount':
+    case 'amount':
+      return S.of(context).grossAmountLabel;
+    case 'receiptsubmittedat':
+    case 'receiptuploadedat':
+    case 'paymentsubmittedat':
+    case 'submittedat':
+      return S.of(context).adminSubmittedAt;
     case 'description':
       return S.of(context).propertyDescriptionLabel;
     case 'city':
@@ -1168,7 +1723,6 @@ String _fieldLabel(BuildContext context, String key) {
     case 'lastname':
       return S.of(context).fullName;
     case 'identityverificationstatus':
-    case 'status':
       return S.of(context).identityVerification;
     case 'createdat':
       return S.of(context).adminReference;
