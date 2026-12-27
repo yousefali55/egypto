@@ -7,5 +7,8 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   setupDependencies();
   await PrefsHelper.init();
-  runApp(const EgyptoApp());
+  runApp(EgyptoApp(showOnboarding: !PrefsHelper.hasCompletedOnboarding()));
 }
+// بالفعل رجع 201 يعني كريت خلاص 
+
+//مدة otp هتتغير ل 5 دقايق
