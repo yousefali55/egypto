@@ -115,6 +115,15 @@ void main() {
     },
   );
 
+  test('account deletion uses bodyless DELETE /profile', () async {
+    await service.deleteAccount();
+
+    expect(requests, hasLength(1));
+    expect(requests.single.method, 'DELETE');
+    expect(requests.single.path, 'profile');
+    expect(requests.single.data, isNull);
+  });
+
   test(
     'admin financial and manual-review routes use documented contracts',
     () async {
@@ -276,6 +285,15 @@ class _CapturingAdapter implements HttpClientAdapter {
           'hasNextPage': false,
           'hasPreviousPage': true,
         }),
+        200,
+        headers: {
+          Headers.contentTypeHeader: [Headers.jsonContentType],
+        },
+      );
+    }
+    if (options.path.endsWith('/cover') || options.path.endsWith('/reorder')) {
+      return ResponseBody.fromString(
+        'true',
         200,
         headers: {
           Headers.contentTypeHeader: [Headers.jsonContentType],

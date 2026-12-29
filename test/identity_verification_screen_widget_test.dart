@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:egypto/core/networking/api_service.dart';
 import 'package:egypto/core/theming/app_theme.dart';
@@ -53,16 +55,10 @@ void main() {
   testWidgets('rejected verification shows retry and opens the upload flow', (
     tester,
   ) async {
-    final cubit = _createCubit();
+    final cubit = _createCubit(status: 'Rejected');
     addTearDown(cubit.close);
 
-    await _pumpScreen(
-      tester,
-      cubit,
-      const Locale('en'),
-      AppTheme.lightTheme,
-      currentStatus: 'Rejected',
-    );
+    await _pumpScreen(tester, cubit, const Locale('en'), AppTheme.lightTheme);
 
     expect(
       find.text(
@@ -80,18 +76,12 @@ void main() {
     expect(find.text('Choose from gallery'), findsOneWidget);
   });
 
-  testWidgets('pending and approved users cannot reopen identity upload', (
+  testWidgets('pending and verified users cannot reopen identity upload', (
     tester,
   ) async {
-    for (final status in ['Pending', 'Approved']) {
-      final cubit = _createCubit();
-      await _pumpScreen(
-        tester,
-        cubit,
-        const Locale('en'),
-        AppTheme.lightTheme,
-        currentStatus: status,
-      );
+    for (final status in ['Pending', 'Verified']) {
+      final cubit = _createCubit(status: status);
+      await _pumpScreen(tester, cubit, const Locale('en'), AppTheme.lightTheme);
 
       expect(find.text('Try Again'), findsNothing);
       expect(find.text('Choose image'), findsNothing);
@@ -106,16 +96,10 @@ void main() {
   testWidgets('rejected retry message and action are localized in Arabic RTL', (
     tester,
   ) async {
-    final cubit = _createCubit();
+    final cubit = _createCubit(status: 'Rejected');
     addTearDown(cubit.close);
 
-    await _pumpScreen(
-      tester,
-      cubit,
-      const Locale('ar'),
-      AppTheme.darkTheme,
-      currentStatus: 'Rejected',
-    );
+    await _pumpScreen(tester, cubit, const Locale('ar'), AppTheme.darkTheme);
 
     expect(
       find.text(
@@ -129,11 +113,50 @@ void main() {
       TextDirection.rtl,
     );
   });
+
+  testWidgets('uses GET status instead of a stale profile status', (
+    tester,
+  ) async {
+    final adapter = _IdentityStatusAdapter(status: 'Pending');
+    final cubit = _createCubit(adapter: adapter);
+    addTearDown(cubit.close);
+
+    await _pumpScreen(tester, cubit, const Locale('en'), AppTheme.lightTheme);
+
+    expect(find.text('Under review'), findsOneWidget);
+    expect(find.text('Choose image'), findsNothing);
+    expect(adapter.statusRequestCount, 1);
+    expect(adapter.lastMethod, 'GET');
+    expect(adapter.lastPath, '/api/v1/identity/status');
+  });
+
+  testWidgets('status request errors keep the form hidden and allow retry', (
+    tester,
+  ) async {
+    final adapter = _IdentityStatusAdapter(statusCode: 500);
+    final cubit = _createCubit(adapter: adapter);
+    addTearDown(cubit.close);
+
+    await _pumpScreen(tester, cubit, const Locale('ar'), AppTheme.lightTheme);
+
+    expect(
+      find.text('تعذّر تحميل حالة التحقق من الهوية. حاول مرة أخرى.'),
+      findsOneWidget,
+    );
+    expect(find.text('اختيار صورة'), findsNothing);
+    expect(find.text('المحاولة مرة أخرى'), findsOneWidget);
+  });
 }
 
-IdentityVerificationCubit _createCubit() {
+IdentityVerificationCubit _createCubit({
+  String status = 'NotSubmitted',
+  _IdentityStatusAdapter? adapter,
+}) {
+  final statusAdapter = adapter ?? _IdentityStatusAdapter(status: status);
+  final dio = Dio(BaseOptions(baseUrl: 'https://example.test/api/v1/'))
+    ..httpClientAdapter = statusAdapter;
   return IdentityVerificationCubit(
-    MyAccountRepo(ApiService(Dio())),
+    MyAccountRepo(ApiService(dio)),
     _EmptyImagePicker(),
   );
 }
@@ -142,9 +165,8 @@ Future<void> _pumpScreen(
   WidgetTester tester,
   IdentityVerificationCubit cubit,
   Locale locale,
-  ThemeData theme, {
-  String? currentStatus,
-}) async {
+  ThemeData theme,
+) async {
   await tester.pumpWidget(
     ScreenUtilInit(
       designSize: const Size(390, 844),
@@ -160,12 +182,57 @@ Future<void> _pumpScreen(
         supportedLocales: S.delegate.supportedLocales,
         home: BlocProvider.value(
           value: cubit,
-          child: IdentityVerificationScreen(currentStatus: currentStatus),
+          child: IdentityVerificationScreen(key: ObjectKey(cubit)),
         ),
       ),
     ),
   );
-  await tester.pumpAndSettle();
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 250));
+  await tester.pump();
+}
+
+class _IdentityStatusAdapter implements HttpClientAdapter {
+  _IdentityStatusAdapter({this.status = 'NotSubmitted', this.statusCode = 200});
+
+  final String status;
+  final int statusCode;
+  int statusRequestCount = 0;
+  String? lastMethod;
+  String? lastPath;
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    lastMethod = options.method;
+    lastPath = options.uri.path;
+    if (options.uri.path.endsWith('/identity/status')) {
+      statusRequestCount++;
+      if (statusCode >= 400) {
+        return ResponseBody.fromString(
+          '{"title":"Internal Server Error","status":500}',
+          statusCode,
+          headers: {
+            Headers.contentTypeHeader: ['application/problem+json'],
+          },
+        );
+      }
+      return ResponseBody.fromString(
+        '{"status":"$status","submittedAt":null,"reviewedAt":null}',
+        statusCode,
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
+      );
+    }
+    return ResponseBody.fromString('', 200);
+  }
+
+  @override
+  void close({bool force = false}) {}
 }
 
 class _EmptyImagePicker implements IdentityImagePicker {

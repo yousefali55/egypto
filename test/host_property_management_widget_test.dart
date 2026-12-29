@@ -14,7 +14,20 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   tearDown(() async => getIt.reset());
 
-  testWidgets('editing, image confirmations, and availability are reachable', (
+  test('photo management labels are localized in Arabic and English', () async {
+    final english = await S.delegate.load(const Locale('en'));
+    final englishSetCover = english.setCoverImage;
+    final englishCoverPhoto = english.coverPhoto;
+    final arabic = await S.delegate.load(const Locale('ar'));
+
+    expect(englishSetCover, 'Set as cover');
+    expect(englishCoverPhoto, 'Cover photo');
+    expect(arabic.setCoverImage, 'تعيين كصورة الغلاف');
+    expect(arabic.coverPhoto, 'صورة الغلاف');
+    expect(arabic.propertyImageReorderHint, contains('اسحب'));
+  });
+
+  testWidgets('photo cover, reorder, and availability controls work', (
     tester,
   ) async {
     final repository = _HostPropertiesRepo();
@@ -45,12 +58,43 @@ void main() {
 
     await tester.tap(find.text(strings.managePropertyImagesTab));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).first, imageId);
-    await tester.tap(find.text(strings.deletePropertyImage));
+    expect(find.text(strings.coverPhoto), findsOneWidget);
+    expect(find.text(strings.setCoverImage), findsOneWidget);
+    expect(find.textContaining(imageId), findsNothing);
+    await tester.tap(find.text(strings.setCoverImage));
+    await tester.pumpAndSettle();
+    expect(find.text(strings.setPropertyCoverConfirmation), findsOneWidget);
+    await tester.tap(find.text(strings.cancel));
+    await tester.pumpAndSettle();
+    expect(repository.coverImageIds, isEmpty);
+
+    await tester.tap(find.text(strings.setCoverImage));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(strings.confirm));
+    await tester.pumpAndSettle();
+    expect(repository.coverImageIds, [secondImageId]);
+
+    await tester.tap(find.byTooltip(strings.deletePropertyImage).first);
     await tester.pumpAndSettle();
     expect(find.text(strings.deletePropertyImageConfirmation), findsOneWidget);
     await tester.tap(find.text(strings.cancel));
     await tester.pumpAndSettle();
+    expect(repository.deletedImageIds, isEmpty);
+
+    await tester.tap(find.byTooltip(strings.movePhotoLater).first);
+    await tester.pumpAndSettle();
+    expect(
+      find.text(strings.reorderPropertyImagesConfirmation),
+      findsOneWidget,
+    );
+    await tester.tap(find.text(strings.confirm));
+    await tester.pumpAndSettle();
+    expect(
+      repository.reorderRequests.single.imageOrders.map(
+        (order) => order.imageId,
+      ),
+      [secondImageId, imageId],
+    );
 
     await tester.tap(find.text(strings.manageAvailabilityTab));
     await tester.pumpAndSettle();
@@ -62,11 +106,15 @@ void main() {
 
 const propertyId = 'c0a80101-0000-4000-8000-000000000001';
 const imageId = 'c0a80101-0000-4000-8000-000000000002';
+const secondImageId = 'c0a80101-0000-4000-8000-000000000003';
 
 class _HostPropertiesRepo extends HostPropertiesRepo {
   _HostPropertiesRepo() : super(ApiService(Dio()));
 
   final List<(String, int, int)> availabilityQueries = [];
+  final List<String> coverImageIds = [];
+  final List<String> deletedImageIds = [];
+  final List<ReorderPropertyImagesRequest> reorderRequests = [];
 
   @override
   Future<Map<String, dynamic>> getHostProperty(String id) async => {
@@ -79,6 +127,10 @@ class _HostPropertiesRepo extends HostPropertiesRepo {
     'bathrooms': 1,
     'nightlyPrice': 1200,
     'amenityIds': <String>[],
+    'images': [
+      {'id': imageId, 'url': null, 'displayOrder': 0, 'isCover': true},
+      {'id': secondImageId, 'url': null, 'displayOrder': 1, 'isCover': false},
+    ],
     'location': {
       'country': 'Egypt',
       'governorate': 'Cairo',
@@ -94,6 +146,24 @@ class _HostPropertiesRepo extends HostPropertiesRepo {
 
   @override
   Future<List<Amenity>> getAmenities() async => const [];
+
+  @override
+  Future<void> setPropertyCoverImage(String propertyId, String imageId) async {
+    coverImageIds.add(imageId);
+  }
+
+  @override
+  Future<void> deletePropertyImage(String propertyId, String imageId) async {
+    deletedImageIds.add(imageId);
+  }
+
+  @override
+  Future<void> reorderPropertyImages(
+    String propertyId,
+    ReorderPropertyImagesRequest request,
+  ) async {
+    reorderRequests.add(request);
+  }
 
   @override
   Future<Object?> getPropertyAvailability({

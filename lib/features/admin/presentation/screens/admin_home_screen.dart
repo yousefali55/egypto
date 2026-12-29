@@ -2,7 +2,9 @@ import 'dart:typed_data';
 
 import 'package:egypto/core/di/dependency_injection.dart';
 import 'package:egypto/core/navigation/floating_bottom_nav_bar.dart';
+import 'package:egypto/core/networking/api_constants.dart';
 import 'package:egypto/core/networking/api_error_handler.dart';
+import 'package:egypto/core/networking/api_error_localizer.dart';
 import 'package:egypto/core/theming/app_colors.dart';
 import 'package:egypto/core/widgets/egypto_loading.dart';
 import 'package:egypto/features/admin/presentation/cubit/admin_cubit.dart';
@@ -301,7 +303,7 @@ class _AdminPaymentQueueScreenState extends State<_AdminPaymentQueueScreen> {
                 _queueSelector(context, strings),
                 Expanded(
                   child: _AdminErrorView(
-                    message: _errorMessage(
+                    message: adminErrorMessage(
                       context,
                       error,
                       strings.adminLoadError,
@@ -361,7 +363,7 @@ class _AdminPaymentQueueScreenState extends State<_AdminPaymentQueueScreen> {
                                 );
                               }
                               return Text(
-                                _errorMessage(
+                                adminErrorMessage(
                                   context,
                                   error,
                                   strings.adminLoadError,
@@ -634,7 +636,7 @@ class _AdminPaymentReviewScreenState extends State<_AdminPaymentReviewScreen> {
               ? (approve
                     ? strings.adminApproveSuccess
                     : strings.adminRejectSuccess)
-              : _errorMessage(
+              : adminErrorMessage(
                   context,
                   cubit.state.actionError,
                   strings.adminActionError,
@@ -661,7 +663,7 @@ class _AdminPaymentReviewScreenState extends State<_AdminPaymentReviewScreen> {
               ? const EgyptoLoadingScreen()
               : state.paymentDetailError != null
               ? _AdminErrorView(
-                  message: _errorMessage(
+                  message: adminErrorMessage(
                     context,
                     state.paymentDetailError,
                     strings.adminDetailsError,
@@ -938,7 +940,7 @@ class _QueueContent extends StatelessWidget {
     }
     if (error != null && page == null) {
       return _AdminErrorView(
-        message: _errorMessage(context, error, strings.adminLoadError),
+        message: adminErrorMessage(context, error, strings.adminLoadError),
         onRetry: onRetry,
       );
     }
@@ -952,7 +954,7 @@ class _QueueContent extends StatelessWidget {
             Padding(
               padding: EdgeInsets.only(bottom: 10.h),
               child: Text(
-                _errorMessage(context, error, strings.adminLoadError),
+                adminErrorMessage(context, error, strings.adminLoadError),
                 style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
             ),
@@ -1166,7 +1168,7 @@ class _AdminReviewDetailsScreenState extends State<_AdminReviewDetailsScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            _errorMessage(
+            adminErrorMessage(
               context,
               cubit.state.actionError,
               S.of(context).adminActionError,
@@ -1208,8 +1210,9 @@ class _AdminReviewDetailsScreenState extends State<_AdminReviewDetailsScreen> {
               : !hasDetails
               ? _AdminErrorView(
                   message:
-                      state.detailError == AppErrorType.unauthorized ||
-                          state.detailError == AppErrorType.forbidden
+                      state.detailError?.errorType ==
+                              AppErrorType.unauthorized ||
+                          state.detailError?.errorType == AppErrorType.forbidden
                       ? strings.adminUnauthorized
                       : strings.adminDetailsError,
                   onRetry: () {
@@ -1490,8 +1493,14 @@ class _AdminErrorView extends StatelessWidget {
   );
 }
 
-String _errorMessage(BuildContext context, Object? error, String fallback) {
+String adminErrorMessage(BuildContext context, Object? error, String fallback) {
   final strings = S.of(context);
+  if (error is AppException) {
+    if (error.errorType == AppErrorType.rateLimited) {
+      return error.localizedMessage(context);
+    }
+    error = error.errorType;
+  }
   if (error is! AppErrorType) return fallback;
   return switch (error) {
     AppErrorType.unauthorized => strings.adminSessionExpired,
@@ -1501,6 +1510,7 @@ String _errorMessage(BuildContext context, Object? error, String fallback) {
     AppErrorType.conflict => strings.adminConflictError,
     AppErrorType.validation ||
     AppErrorType.invalidUpload => strings.adminValidationError,
+    AppErrorType.rateLimited => localizedRateLimitMessage(context),
     AppErrorType.server => strings.adminServerError,
     AppErrorType.profileUnavailable || AppErrorType.unknown => fallback,
   };
@@ -1539,7 +1549,6 @@ String? _firstString(Map<String, dynamic> record, List<String> keys) {
         'viewUrl',
         'fileUrl',
         'path',
-        'storageKey',
         'id',
       ]);
       if (nested != null) return nested;
@@ -1642,7 +1651,11 @@ bool _isImageField(String key) =>
     key.contains('back') ||
     key.contains('document');
 
-String _imageUrl(String path) => resolveAdminDocumentUrl(path) ?? '';
+String _imageUrl(String path) {
+  return ApiConstants.resolveMediaUrl(path) ??
+      resolveAdminDocumentUrl(path) ??
+      '';
+}
 
 String _formatDate(Object value) {
   final date = DateTime.tryParse(value.toString());

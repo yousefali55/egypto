@@ -6,6 +6,7 @@ import 'package:egypto/features/bookings/presentation/booking_status_label.dart'
 import 'package:egypto/features/bookings/presentation/booking_error_localizer.dart';
 import 'package:egypto/features/bookings/presentation/cubit/host_bookings_cubit.dart';
 import 'package:egypto/features/bookings/presentation/payment_status_label.dart';
+import 'package:egypto/features/bookings/presentation/widgets/booking_cover_image.dart';
 import 'package:egypto/features/my_account/data/models/user_profile_model.dart';
 import 'package:egypto/generated/l10n.dart';
 import 'package:flutter/material.dart';
@@ -371,6 +372,14 @@ class _HostRequestCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (request.coverImageUrl != null) ...[
+              BookingCoverImage(
+                path: request.coverImageUrl,
+                width: 88.w,
+                height: 72.h,
+              ),
+              SizedBox(height: 8.h),
+            ],
             Text(
               request.propertyTitle,
               style: TextStyle(fontSize: 16.sp, fontWeight: FontWeight.w700),

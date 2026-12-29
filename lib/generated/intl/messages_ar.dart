@@ -20,23 +20,28 @@ typedef String MessageIfAbsent(String messageStr, List<dynamic> args);
 class MessageLookup extends MessageLookupByLibrary {
   String get localeName => 'ar';
 
-  static String m0(count) =>
+  static String m0(seconds) =>
+      "طلبات كثيرة جدًا. يُرجى الانتظار ${seconds} ثانية قبل المحاولة مرة أخرى.";
+
+  static String m1(count) =>
       "${Intl.plural(count, zero: 'لا توجد ليالٍ', one: 'ليلة واحدة', two: 'ليلتان', few: '${count} ليالٍ', many: '${count} ليلة', other: '${count} ليلة')}";
 
-  static String m1(action) =>
+  static String m2(action) =>
       "هل تريد المتابعة في ${action}؟ سيُرسل هذا الطلب إلى الخادم.";
 
-  static String m2(count) =>
+  static String m3(count) =>
       "${Intl.plural(count, one: 'ضيف واحد', two: 'ضيفان', few: '${count} ضيوف', many: '${count} ضيفًا', other: '${count} ضيف')}";
 
-  static String m3(status, paymentStatus) =>
+  static String m4(status, paymentStatus) =>
       "حالة الحجز: ${status}. حالة الدفع: ${paymentStatus}.";
 
-  static String m4(count) =>
+  static String m5(count) =>
       "${Intl.plural(count, zero: 'لا توجد محاولات متبقية', one: 'تبقت محاولة واحدة للإيصال', two: 'تبقت محاولتان للإيصال', few: 'تبقت ${count} محاولات للإيصال', many: 'تبقت ${count} محاولة للإيصال', other: 'تبقت ${count} محاولة للإيصال')}";
 
-  static String m5(count) =>
+  static String m6(count) =>
       "${Intl.plural(count, zero: 'لا يستقبل ضيوفًا', one: 'يتسع لضيف واحد', two: 'يتسع لضيفين', few: 'يتسع لـ ${count} ضيوف', many: 'يتسع لـ ${count} ضيفًا', other: 'يتسع لـ ${count} ضيف')}";
+
+  static String m7(number) => "الصورة ${number}";
 
   final messages = _notInlinedMessages(_notInlinedMessages);
   static Map<String, Function> _notInlinedMessages(_) => <String, Function>{
@@ -47,6 +52,12 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "acceptBookingTitle": MessageLookupByLibrary.simpleMessage(
       "هل تريد قبول طلب الحجز؟",
+    ),
+    "accountDeletionBlockedByBookings": MessageLookupByLibrary.simpleMessage(
+      "لا يمكنك حذف حسابك أثناء وجود حجوزات نشطة أو قادمة بصفتك ضيفًا أو مضيفًا.",
+    ),
+    "accountDeletionCleanupFailed": MessageLookupByLibrary.simpleMessage(
+      "تم حذف حسابك، لكن تعذّر مسح بيانات تسجيل الدخول المحفوظة بالكامل. تم حظر جلسة التطبيق الحالية.",
     ),
     "accountType": MessageLookupByLibrary.simpleMessage("نوع الحساب"),
     "accountWaiting": MessageLookupByLibrary.simpleMessage(
@@ -215,6 +226,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "apiNetworkError": MessageLookupByLibrary.simpleMessage(
       "تعذر الاتصال بالإنترنت، حاول مرة أخرى.",
     ),
+    "apiRateLimited": m0,
     "apiServerError": MessageLookupByLibrary.simpleMessage(
       "الخدمة غير متاحة مؤقتًا. يُرجى المحاولة لاحقًا.",
     ),
@@ -286,7 +298,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "bookingNetworkError": MessageLookupByLibrary.simpleMessage(
       "تعذر الاتصال. تحقق من اتصالك وحاول مرة أخرى.",
     ),
-    "bookingNights": m0,
+    "bookingNights": m1,
     "bookingNightsLabel": MessageLookupByLibrary.simpleMessage("عدد الليالي"),
     "bookingNotFound": MessageLookupByLibrary.simpleMessage(
       "تعذر العثور على هذا الحجز.",
@@ -326,6 +338,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "رقم المبنى (اختياري)",
     ),
     "cancel": MessageLookupByLibrary.simpleMessage("إلغاء"),
+    "cancelLocationSelection": MessageLookupByLibrary.simpleMessage(
+      "إلغاء تحديد الموقع",
+    ),
     "cannotBookOwnProperty": MessageLookupByLibrary.simpleMessage(
       "لا يمكنك حجز عقارك الخاص.",
     ),
@@ -356,6 +371,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "choosePropertyImages": MessageLookupByLibrary.simpleMessage(
       "اختيار الصور",
     ),
+    "choosePropertyLocationOnMap": MessageLookupByLibrary.simpleMessage(
+      "لا، سأحدد موقع العقار على الخريطة",
+    ),
     "chooseTransactionTimestamp": MessageLookupByLibrary.simpleMessage(
       "اختيار تاريخ ووقت المعاملة",
     ),
@@ -376,7 +394,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "confirmBookingTitle": MessageLookupByLibrary.simpleMessage(
       "راجع طلب الحجز",
     ),
-    "confirmFinancialActionMessage": m1,
+    "confirmFinancialActionMessage": m2,
     "confirmFinancialActionTitle": MessageLookupByLibrary.simpleMessage(
       "تأكيد الإجراء المالي",
     ),
@@ -386,21 +404,48 @@ class MessageLookup extends MessageLookupByLibrary {
     "confirmPassword": MessageLookupByLibrary.simpleMessage(
       "تأكيد كلمة المرور",
     ),
+    "confirmPropertyLocation": MessageLookupByLibrary.simpleMessage(
+      "تأكيد الموقع",
+    ),
     "continueButton": MessageLookupByLibrary.simpleMessage("متابعة"),
     "continueLabel": MessageLookupByLibrary.simpleMessage("متابعة"),
     "copyInstapayAddress": MessageLookupByLibrary.simpleMessage(
       "نسخ عنوان إنستاباي",
     ),
     "countryLabel": MessageLookupByLibrary.simpleMessage("الدولة"),
+    "coverPhoto": MessageLookupByLibrary.simpleMessage("صورة الغلاف"),
     "createAccount": MessageLookupByLibrary.simpleMessage("إنشاء حساب"),
     "currentPassword": MessageLookupByLibrary.simpleMessage(
       "كلمة المرور الحالية",
+    ),
+    "currentPropertyLocationLoading": MessageLookupByLibrary.simpleMessage(
+      "جارٍ تحديد موقعك الحالي…",
+    ),
+    "currentPropertyLocationSelected": MessageLookupByLibrary.simpleMessage(
+      "تم اختيار موقعك الحالي للعقار.",
+    ),
+    "currentPropertyLocationUnavailable": MessageLookupByLibrary.simpleMessage(
+      "تعذر تحديد موقعك الحالي. تحقق من خدمات الموقع وحاول مرة أخرى.",
     ),
     "dashboardStatsEmpty": MessageLookupByLibrary.simpleMessage(
       "لم يُرجع الخادم إحصاءات للوحة الإدارة.",
     ),
     "datesLabel": MessageLookupByLibrary.simpleMessage("تواريخ الإقامة"),
     "decreaseGuests": MessageLookupByLibrary.simpleMessage("تقليل عدد الضيوف"),
+    "deleteAccount": MessageLookupByLibrary.simpleMessage("حذف الحساب"),
+    "deleteAccountConfirmationMessage": MessageLookupByLibrary.simpleMessage(
+      "حذف حسابك نهائي. ستتم إزالة بياناتك الشخصية ولن تتمكن من تسجيل الدخول مرة أخرى.",
+    ),
+    "deleteAccountFailure": MessageLookupByLibrary.simpleMessage(
+      "تعذّر حذف الحساب. يُرجى المحاولة مرة أخرى.",
+    ),
+    "deleteAccountFinalConfirmationMessage":
+        MessageLookupByLibrary.simpleMessage(
+          "لا يمكن التراجع عن هذا الإجراء. هل تريد حذف حسابك الآن؟",
+        ),
+    "deleteAccountFinalConfirmationTitle": MessageLookupByLibrary.simpleMessage(
+      "تأكيد الحذف النهائي",
+    ),
     "deletePropertyImage": MessageLookupByLibrary.simpleMessage("حذف الصورة"),
     "deletePropertyImageConfirmation": MessageLookupByLibrary.simpleMessage(
       "ستُحذف هذه الصورة نهائيًا من العقار.",
@@ -521,12 +566,30 @@ class MessageLookup extends MessageLookupByLibrary {
     "guestBookingsUnauthorized": MessageLookupByLibrary.simpleMessage(
       "الحجوزات غير متاحة لهذا الحساب.",
     ),
-    "guestCount": m2,
+    "guestCount": m3,
     "guestNameLabel": MessageLookupByLibrary.simpleMessage("الضيف"),
     "guestsLabel": MessageLookupByLibrary.simpleMessage("الضيوف"),
     "hidePassword": MessageLookupByLibrary.simpleMessage("إخفاء كلمة المرور"),
     "home": MessageLookupByLibrary.simpleMessage("الرئيسية"),
-    "homeLocation": MessageLookupByLibrary.simpleMessage("القاهرة، مصر"),
+    "homeLocationDetecting": MessageLookupByLibrary.simpleMessage(
+      "جارٍ تحديد موقعك…",
+    ),
+    "homeLocationLookupFailed": MessageLookupByLibrary.simpleMessage(
+      "تعذّر تحديد موقعك. تحقق من اتصالك ثم حاول مرة أخرى.",
+    ),
+    "homeLocationPermissionDenied": MessageLookupByLibrary.simpleMessage(
+      "تم رفض إذن الموقع. اضغط للمحاولة مرة أخرى.",
+    ),
+    "homeLocationPermissionPermanentlyDenied":
+        MessageLookupByLibrary.simpleMessage(
+          "اسمح بالوصول إلى الموقع من إعدادات التطبيق لتحديد منطقتك.",
+        ),
+    "homeLocationServicesDisabled": MessageLookupByLibrary.simpleMessage(
+      "فعّل خدمات الموقع لتحديد منطقتك.",
+    ),
+    "homeLocationUnavailable": MessageLookupByLibrary.simpleMessage(
+      "الموقع غير متاح",
+    ),
     "host": MessageLookupByLibrary.simpleMessage("مُضيف"),
     "hostActivationFailure": MessageLookupByLibrary.simpleMessage(
       "تعذر تفعيل حساب المُضيف. حاول مرة أخرى.",
@@ -545,7 +608,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "hostBookingsUnauthorized": MessageLookupByLibrary.simpleMessage(
       "طلبات الحجز متاحة للمضيفين فقط.",
     ),
-    "hostDecisionSuccess": m3,
+    "hostDecisionSuccess": m4,
     "hostPropertiesTitle": MessageLookupByLibrary.simpleMessage("عقاراتي"),
     "identityAuthError": MessageLookupByLibrary.simpleMessage(
       "ربما انتهت صلاحية جلستك. سجّل الدخول مجددًا قبل الإرسال.",
@@ -585,11 +648,20 @@ class MessageLookup extends MessageLookupByLibrary {
     "identityIdFrontInstructions": MessageLookupByLibrary.simpleMessage(
       "صوّر الوجه الأمامي لبطاقة الرقم القومي. أظهر البطاقة كاملة واجعل النص واضحًا.",
     ),
+    "identityImageEmpty": MessageLookupByLibrary.simpleMessage(
+      "الصورة المحددة فارغة. اختر صورة أخرى.",
+    ),
     "identityImageReady": MessageLookupByLibrary.simpleMessage(
       "تمت إضافة الصورة",
     ),
+    "identityImageTooLarge": MessageLookupByLibrary.simpleMessage(
+      "يجب ألا يتجاوز حجم كل صورة 5 ميجابايت.",
+    ),
     "identityImageUnavailable": MessageLookupByLibrary.simpleMessage(
       "تعذّر فتح هذه الصورة. يُرجى اختيارها مرة أخرى.",
+    ),
+    "identityImageUnsupported": MessageLookupByLibrary.simpleMessage(
+      "اختر صورة بصيغة JPEG أو PNG أو WebP.",
     ),
     "identityNetworkError": MessageLookupByLibrary.simpleMessage(
       "تعذّر الاتصال. صورك المحددة ما زالت محفوظة في هذه الشاشة؛ حاول مرة أخرى.",
@@ -628,6 +700,15 @@ class MessageLookup extends MessageLookupByLibrary {
     "identityServerError": MessageLookupByLibrary.simpleMessage(
       "الخدمة غير متاحة مؤقتًا. صورك ما زالت محفوظة هنا؛ حاول لاحقًا.",
     ),
+    "identityStatusEmpty": MessageLookupByLibrary.simpleMessage(
+      "لم تُرجع الخدمة حالة تحقق صالحة. حاول مرة أخرى.",
+    ),
+    "identityStatusLoading": MessageLookupByLibrary.simpleMessage(
+      "جارٍ تحميل حالة التحقق من الهوية…",
+    ),
+    "identityStatusUnavailable": MessageLookupByLibrary.simpleMessage(
+      "تعذّر تحميل حالة التحقق من الهوية. حاول مرة أخرى.",
+    ),
     "identitySubmissionPending": MessageLookupByLibrary.simpleMessage(
       "تم إرسال مستنداتك بنجاح. لا يعني الإرسال الموافقة على هويتك.",
     ),
@@ -638,6 +719,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "المحاولة مرة أخرى",
     ),
     "identityUnknown": MessageLookupByLibrary.simpleMessage("غير معروف"),
+    "identityUploadTooLarge": MessageLookupByLibrary.simpleMessage(
+      "يتجاوز إجمالي حجم الصور الحد المسموح به للرفع. اختر صورًا أصغر ثم حاول مجددًا.",
+    ),
     "identityUploading": MessageLookupByLibrary.simpleMessage("جارٍ الرفع…"),
     "identityValidationError": MessageLookupByLibrary.simpleMessage(
       "تعذّر على الخادم قبول الصور. تحقق منها ثم حاول مرة أخرى.",
@@ -648,13 +732,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "identityVerified": MessageLookupByLibrary.simpleMessage(
       "تم التحقق من الهوية",
     ),
-    "imageIdsUnavailableNote": MessageLookupByLibrary.simpleMessage(
-      "لا يحدد توثيق الواجهة بنية قائمة الصور. استخدم معرّفات الصور كما تظهر تمامًا في تفاصيل العقار.",
-    ),
     "imageSelectionCount": MessageLookupByLibrary.simpleMessage("صور محددة"),
-    "imageUuidHint": MessageLookupByLibrary.simpleMessage(
-      "أدخل معرّف الصورة كما يظهر في تفاصيل العقار.",
-    ),
     "incorrectCurrentPassword": MessageLookupByLibrary.simpleMessage(
       "كلمة المرور الحالية غير صحيحة.",
     ),
@@ -690,11 +768,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "invalidEmail": MessageLookupByLibrary.simpleMessage(
       "أدخل عنوان بريد إلكتروني وكلمة المرور صالحًا.",
     ),
-    "invalidImageId": MessageLookupByLibrary.simpleMessage(
-      "أدخل معرّف صورة صالحًا.",
-    ),
     "invalidImageOrder": MessageLookupByLibrary.simpleMessage(
-      "أدخل معرّفات صور صالحة وفريدة بالترتيب المطلوب.",
+      "تعذّر تحديث ترتيب الصور. حدّث القائمة وحاول مرة أخرى.",
     ),
     "invalidLatitude": MessageLookupByLibrary.simpleMessage(
       "يجب أن يكون خط العرض بين ‎-90 و90.",
@@ -704,6 +779,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "invalidPositiveNumber": MessageLookupByLibrary.simpleMessage(
       "أدخل رقمًا صحيحًا أكبر من صفر.",
+    ),
+    "invalidPropertyCoordinates": MessageLookupByLibrary.simpleMessage(
+      "إحداثيات الموقع غير صالحة.",
     ),
     "invalidResetCode": MessageLookupByLibrary.simpleMessage(
       "رمز إعادة تعيين كلمة المرور غير صحيح أو انتهت صلاحيته. يرجى طلب رمز جديد.",
@@ -745,6 +823,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "managePropertyImagesTab": MessageLookupByLibrary.simpleMessage("الصور"),
     "map": MessageLookupByLibrary.simpleMessage("الخريطة"),
+    "maximumPropertyImages": MessageLookupByLibrary.simpleMessage(
+      "لا يمكن أن يحتوي العقار على أكثر من ١٠ صور.",
+    ),
     "messages": MessageLookupByLibrary.simpleMessage("الرسائل"),
     "minimumImagesRequired": MessageLookupByLibrary.simpleMessage(
       "الحد الأدنى ٤ صور",
@@ -753,6 +834,12 @@ class MessageLookup extends MessageLookupByLibrary {
       "يرجى استكمال جميع الحقول المطلوبة.",
     ),
     "monthly": MessageLookupByLibrary.simpleMessage("شهريًا"),
+    "movePhotoEarlier": MessageLookupByLibrary.simpleMessage(
+      "نقل الصورة إلى موضع أسبق",
+    ),
+    "movePhotoLater": MessageLookupByLibrary.simpleMessage(
+      "نقل الصورة إلى موضع لاحق",
+    ),
     "myHome": MessageLookupByLibrary.simpleMessage("منزلي"),
     "newPassword": MessageLookupByLibrary.simpleMessage("كلمة المرور الجديدة"),
     "next": MessageLookupByLibrary.simpleMessage("التالي"),
@@ -777,6 +864,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "noPropertiesFound": MessageLookupByLibrary.simpleMessage(
       "لا توجد عقارات مطابقة لبحثك",
     ),
+    "noPropertyImages": MessageLookupByLibrary.simpleMessage(
+      "لم تتم إضافة صور للعقار بعد.",
+    ),
     "notAvailable": MessageLookupByLibrary.simpleMessage("غير متاح"),
     "onBoardingDescription": MessageLookupByLibrary.simpleMessage(
       "اكتشف أفضل السكنات المتاحة في منطقتك بكل سهولة وسرعة",
@@ -792,6 +882,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "onBoardingTitle3": MessageLookupByLibrary.simpleMessage("استمتع بإقامتك"),
     "onboardingSaveError": MessageLookupByLibrary.simpleMessage(
       "تعذر حفظ تقدمك. حاول مجددًا.",
+    ),
+    "openAppSettingsLabel": MessageLookupByLibrary.simpleMessage(
+      "إعدادات التطبيق",
+    ),
+    "openLocationSettingsLabel": MessageLookupByLibrary.simpleMessage(
+      "إعدادات الموقع",
     ),
     "otpCodeRequired": MessageLookupByLibrary.simpleMessage(
       "أدخل الرمز المكوّن من ستة أرقام كاملًا.",
@@ -819,6 +915,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "otpVerificationSuccess": MessageLookupByLibrary.simpleMessage(
       "تم التحقق من البريد الإلكتروني. سجّل الدخول للمتابعة.",
+    ),
+    "otpVerificationTimerExpired": MessageLookupByLibrary.simpleMessage(
+      "انتهى مؤقت التحقق. اطلب رمزًا جديدًا للمتابعة.",
     ),
     "password": MessageLookupByLibrary.simpleMessage("كلمة المرور"),
     "passwordMismatch": MessageLookupByLibrary.simpleMessage(
@@ -861,7 +960,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "paymentPendingReview": MessageLookupByLibrary.simpleMessage(
       "الإيصال قيد المراجعة",
     ),
-    "paymentReceiptAttemptsRemaining": m4,
+    "paymentReceiptAttemptsRemaining": m5,
     "paymentReceiptChoose": MessageLookupByLibrary.simpleMessage(
       "اختيار صورة الإيصال",
     ),
@@ -981,7 +1080,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "propertyAmenitiesNotReturned": MessageLookupByLibrary.simpleMessage(
       "لم يُرجع الخادم معرّفات المرافق الحالية؛ ستبقى المرافق دون تغيير.",
     ),
-    "propertyCapacity": m5,
+    "propertyCapacity": m6,
     "propertyCoverUpdated": MessageLookupByLibrary.simpleMessage(
       "تم تحديث صورة الغلاف.",
     ),
@@ -1007,14 +1106,18 @@ class MessageLookup extends MessageLookupByLibrary {
     "propertyImageDeleted": MessageLookupByLibrary.simpleMessage(
       "تم حذف صورة العقار.",
     ),
-    "propertyImageIdLabel": MessageLookupByLibrary.simpleMessage(
-      "معرّف الصورة",
+    "propertyImageManagementHint": MessageLookupByLibrary.simpleMessage(
+      "اختر الصورة التي تريد أن يراها الزوار كصورة رئيسية للعقار.",
     ),
-    "propertyImageOrderHint": MessageLookupByLibrary.simpleMessage(
-      "افصل بين المعرّفات بفاصلة أو سطر جديد. يبدأ الترتيب من 0.",
+    "propertyImageNotFound": MessageLookupByLibrary.simpleMessage(
+      "صورة أو أكثر لا تتبع هذا العقار. حدّث قائمة الصور ثم حاول مرة أخرى.",
     ),
-    "propertyImageOrderLabel": MessageLookupByLibrary.simpleMessage(
-      "معرّفات الصور بالترتيب المطلوب",
+    "propertyImageNumber": m7,
+    "propertyImageRejected": MessageLookupByLibrary.simpleMessage(
+      "استخدم صور JPEG أو PNG أو WebP صالحة، على ألا يتجاوز حجم الصورة ٥ ميجابايت.",
+    ),
+    "propertyImageReorderHint": MessageLookupByLibrary.simpleMessage(
+      "اسحب الصور باستخدام المقبض لتغيير ترتيبها.",
     ),
     "propertyImagesLabel": MessageLookupByLibrary.simpleMessage("صور العقار"),
     "propertyImagesReordered": MessageLookupByLibrary.simpleMessage(
@@ -1024,17 +1127,38 @@ class MessageLookup extends MessageLookupByLibrary {
       "تم رفع صور العقار.",
     ),
     "propertyLocationGiza": MessageLookupByLibrary.simpleMessage("الجيزة، مصر"),
+    "propertyLocationMapLoadFailure": MessageLookupByLibrary.simpleMessage(
+      "تعذر تحميل الخريطة. تحقق من اتصالك وحاول مرة أخرى.",
+    ),
+    "propertyLocationMapLoading": MessageLookupByLibrary.simpleMessage(
+      "جارٍ تحميل الخريطة…",
+    ),
+    "propertyLocationMapMarker": MessageLookupByLibrary.simpleMessage(
+      "موقع العقار المحدد",
+    ),
+    "propertyLocationMapTapHint": MessageLookupByLibrary.simpleMessage(
+      "اضغط على الخريطة لوضع دبوس في موقع العقار. اضغط على نقطة أخرى لتحريكه.",
+    ),
+    "propertyLocationMapTitle": MessageLookupByLibrary.simpleMessage(
+      "تحديد موقع العقار على الخريطة",
+    ),
     "propertyLocationNasrCity": MessageLookupByLibrary.simpleMessage(
       "مدينة نصر، مصر",
     ),
     "propertyLocationNewCairo": MessageLookupByLibrary.simpleMessage(
       "القاهرة الجديدة، مصر",
     ),
+    "propertyLocationQuestion": MessageLookupByLibrary.simpleMessage(
+      "هل العقار موجود في موقعك الحالي؟",
+    ),
+    "propertyMapLocationSelected": MessageLookupByLibrary.simpleMessage(
+      "تم تحديد موقع العقار.",
+    ),
     "propertyModernApartment": MessageLookupByLibrary.simpleMessage(
       "شقة عصرية بإطلالة مميزة",
     ),
-    "propertyResponseDetails": MessageLookupByLibrary.simpleMessage(
-      "تفاصيل العقار كما أعادها الخادم",
+    "propertyRequestRejected": MessageLookupByLibrary.simpleMessage(
+      "رفض الخادم بيانات العقار. تحقق من القيم المدخلة ثم حاول مرة أخرى.",
     ),
     "propertyStatusMissing": MessageLookupByLibrary.simpleMessage(
       "لم يُرجع الخادم الحالة النهائية للعقار.",
@@ -1048,6 +1172,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "propertyTitleLabel": MessageLookupByLibrary.simpleMessage("عنوان العقار"),
     "propertyUpdated": MessageLookupByLibrary.simpleMessage(
       "تم تحديث بيانات العقار.",
+    ),
+    "propertyUploadUnconfirmed": MessageLookupByLibrary.simpleMessage(
+      "تعذر تأكيد نتيجة الرفع. لم نعد إرسال الصور لتجنب تكرارها؛ تحقق من العقار قبل المحاولة مجددًا.",
     ),
     "propertyUploading": MessageLookupByLibrary.simpleMessage(
       "جارٍ رفع الصور…",
@@ -1082,7 +1209,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "removePropertyImage": MessageLookupByLibrary.simpleMessage("إزالة الصورة"),
     "reorderPropertyImagesConfirmation": MessageLookupByLibrary.simpleMessage(
-      "هل تريد تطبيق ترتيب الصور الموضح؟",
+      "هل تريد حفظ الترتيب الجديد لهذه الصور؟",
     ),
     "reorderPropertyImagesTitle": MessageLookupByLibrary.simpleMessage(
       "حفظ ترتيب الصور",
@@ -1138,7 +1265,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "إرسال رمز إعادة التعيين",
     ),
     "serviceFeeLabel": MessageLookupByLibrary.simpleMessage("رسوم الخدمة"),
-    "setCoverImage": MessageLookupByLibrary.simpleMessage("تعيين كغلاف"),
+    "setCoverImage": MessageLookupByLibrary.simpleMessage("تعيين كصورة الغلاف"),
     "setPropertyCoverConfirmation": MessageLookupByLibrary.simpleMessage(
       "هل تريد تعيين هذه الصورة غلافًا للعقار؟",
     ),
@@ -1163,6 +1290,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "تحديث معرّف إنستاباي",
     ),
     "uploadPropertyImages": MessageLookupByLibrary.simpleMessage("رفع الصور"),
+    "useCurrentLocationForProperty": MessageLookupByLibrary.simpleMessage(
+      "نعم، استخدم موقعي الحالي",
+    ),
     "verify": MessageLookupByLibrary.simpleMessage("تحقق"),
   };
 }

@@ -9,6 +9,7 @@ import 'package:egypto/features/auth/register/persentation/cubit/register_cubit.
 import 'package:egypto/features/auth/register/persentation/register_screen.dart';
 import 'package:egypto/features/auth/widgets/login_or_register_button.dart';
 import 'package:egypto/features/my_account/data/models/user_profile_model.dart';
+import 'package:egypto/features/my_account/data/models/identity_verification_status_response.dart';
 import 'package:egypto/features/my_account/presentation/cubit/my_account_cubit.dart';
 import 'package:egypto/features/my_account/presentation/cubit/change_password_cubit.dart';
 import 'package:egypto/features/my_account/presentation/phone_number/edit_phone_cubit.dart';
@@ -103,21 +104,22 @@ class _MyAccountScreenState extends State<MyAccountScreen> {
                   ),
                   MyAccountSessionRestored() ||
                   MyAccountLoading() => const _AccountLoadingView(),
-                  MyAccountLoaded(:final profile) => _AuthenticatedAccountView(
-                    profile: profile,
-                    adminMode: widget.adminMode,
-                    onLogout: _confirmLogout,
-                    onEditPhone: () => _editPhoneNumber(profile.phone),
-                    onEditInstapayIdentifier: () =>
-                        _editInstapayIdentifier(profile.instapayIdentifier),
-                    onChangePassword: () => _openChangePassword(),
-                    onIdentityVerification: () => _openIdentityVerification(
-                      profile.identityVerificationStatus,
+                  MyAccountLoaded(:final profile, :final isDeletingAccount) =>
+                    _AuthenticatedAccountView(
+                      profile: profile,
+                      adminMode: widget.adminMode,
+                      isDeletingAccount: isDeletingAccount,
+                      onLogout: _confirmLogout,
+                      onDeleteAccount: _confirmDeleteAccount,
+                      onEditPhone: () => _editPhoneNumber(profile.phone),
+                      onEditInstapayIdentifier: () =>
+                          _editInstapayIdentifier(profile.instapayIdentifier),
+                      onChangePassword: () => _openChangePassword(),
+                      onIdentityVerification: _openIdentityVerification,
+                      onRefresh: _refreshProfile,
+                      onHostProperties: _openHostProperties,
+                      onBecomeHost: _confirmBecomeHost,
                     ),
-                    onRefresh: _refreshProfile,
-                    onHostProperties: _openHostProperties,
-                    onBecomeHost: _confirmBecomeHost,
-                  ),
                   MyAccountFailure(:final message, :final exception) =>
                     _AccountErrorView(
                       message: message,
@@ -241,12 +243,12 @@ class _MyAccountScreenState extends State<MyAccountScreen> {
       );
   }
 
-  Future<void> _openIdentityVerification(String? currentStatus) async {
+  Future<void> _openIdentityVerification() async {
     final submitted = await Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(
         builder: (_) => BlocProvider(
           create: (_) => getIt<IdentityVerificationCubit>(),
-          child: IdentityVerificationScreen(currentStatus: currentStatus),
+          child: const IdentityVerificationScreen(),
         ),
       ),
     );
@@ -303,6 +305,7 @@ class _MyAccountScreenState extends State<MyAccountScreen> {
   }
 
   Future<void> _confirmLogout() async {
+    if (_cubit.state case MyAccountLoaded(isDeletingAccount: true)) return;
     final shouldLogout = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -329,6 +332,70 @@ class _MyAccountScreenState extends State<MyAccountScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(S.of(context).logoutFailed)));
+    }
+  }
+
+  Future<void> _confirmDeleteAccount() async {
+    final continueDeletion = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(S.of(dialogContext).deleteAccount),
+        content: Text(S.of(dialogContext).deleteAccountConfirmationMessage),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(S.of(dialogContext).cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(S.of(dialogContext).confirm),
+          ),
+        ],
+      ),
+    );
+    if (continueDeletion != true || !mounted) return;
+
+    final finalConfirmation = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(S.of(dialogContext).deleteAccountFinalConfirmationTitle),
+        content: Text(
+          S.of(dialogContext).deleteAccountFinalConfirmationMessage,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(S.of(dialogContext).cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(dialogContext).colorScheme.error,
+              foregroundColor: Theme.of(dialogContext).colorScheme.onError,
+            ),
+            child: Text(S.of(dialogContext).deleteAccount),
+          ),
+        ],
+      ),
+    );
+    if (finalConfirmation != true || !mounted) return;
+
+    try {
+      await _cubit.deleteAccount();
+    } on AppException catch (exception) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text(exception.localizedMessage(context))),
+        );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text(S.of(context).deleteAccountFailure)),
+        );
     }
   }
 }
@@ -435,7 +502,9 @@ class _AuthenticatedAccountView extends StatelessWidget {
   const _AuthenticatedAccountView({
     required this.profile,
     required this.adminMode,
+    required this.isDeletingAccount,
     required this.onLogout,
+    required this.onDeleteAccount,
     required this.onEditPhone,
     required this.onEditInstapayIdentifier,
     required this.onChangePassword,
@@ -447,7 +516,9 @@ class _AuthenticatedAccountView extends StatelessWidget {
 
   final UserProfileModel profile;
   final bool adminMode;
+  final bool isDeletingAccount;
   final VoidCallback onLogout;
+  final VoidCallback onDeleteAccount;
   final VoidCallback onEditPhone;
   final VoidCallback onEditInstapayIdentifier;
   final VoidCallback onChangePassword;
@@ -467,6 +538,7 @@ class _AuthenticatedAccountView extends StatelessWidget {
         ? S.of(context).host
         : S.of(context).guest;
     final identityStatus = _identityStatusLabel(
+      context,
       profile.identityVerificationStatus,
     );
 
@@ -527,8 +599,10 @@ class _AuthenticatedAccountView extends StatelessWidget {
                                 ),
                               ),
                             ),
-                            if (profile.identityVerificationStatus ==
-                                'Verified')
+                            if (IdentityVerificationStatus.parse(
+                                  profile.identityVerificationStatus,
+                                ) ==
+                                IdentityVerificationStatus.verified)
                               Padding(
                                 padding: EdgeInsetsDirectional.only(start: 5.w),
                                 child: Icon(
@@ -706,6 +780,14 @@ class _AuthenticatedAccountView extends StatelessWidget {
               ),
               SizedBox(height: 12.h),
             ],
+            _AccountActionTile(
+              icon: Icons.delete_forever_outlined,
+              label: S.of(context).deleteAccount,
+              isDestructive: true,
+              isLoading: isDeletingAccount,
+              onTap: onDeleteAccount,
+            ),
+            SizedBox(height: 12.h),
             _AccountActionTile(
               icon: Icons.logout_rounded,
               label: S.of(context).logout,
@@ -915,12 +997,13 @@ String _initials(String name) {
   return parts.first.isEmpty ? 'ح' : parts.first[0];
 }
 
-String _identityStatusLabel(String? status) {
-  return switch (status) {
-    'NotSubmitted' => 'لم يتم تقديم طلب التحقق',
-    'Pending' => 'قيد المراجعة',
-    'Verified' => 'تم التحقق',
-    'Rejected' => 'تم رفض التحقق',
-    _ => 'غير محدد',
+String _identityStatusLabel(BuildContext context, String? status) {
+  final strings = S.of(context);
+  return switch (IdentityVerificationStatus.parse(status)) {
+    IdentityVerificationStatus.notSubmitted => strings.identityNotSubmitted,
+    IdentityVerificationStatus.pending => strings.identityPending,
+    IdentityVerificationStatus.verified => strings.identityVerified,
+    IdentityVerificationStatus.rejected => strings.identityRejected,
+    null => strings.identityUnknown,
   };
 }

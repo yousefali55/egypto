@@ -201,7 +201,7 @@ void main() {
       'id': bookingId,
       'propertyId': propertyId,
       'propertyTitle': 'Downtown Apartment',
-      'status':       'AwaitingPayment',
+      'status': 'AwaitingPayment',
       'collectionStatus': 'Rejected',
       'paymentRejectionReason': 'Receipt is unreadable.',
       'receiptAttempts': 1,
@@ -221,6 +221,52 @@ void main() {
     });
     expect(declined.rejectionReason, 'Host declined the booking.');
     expect(declined.paymentRejectionReason, isNull);
+  });
+
+  test('property and booking media paths parse without reordering', () {
+    final details = PropertyDetails.fromJson({
+      'id': propertyId,
+      'title': 'Property',
+      'images': [
+        {
+          'id': 'second',
+          'url': '/api/v1/media/properties/$propertyId/second.jpg',
+          'displayOrder': 1,
+          'isCover': false,
+        },
+        {
+          'id': 'first',
+          'url': '/api/v1/media/properties/$propertyId/first.jpg',
+          'displayOrder': 0,
+          'isCover': true,
+        },
+      ],
+    });
+    final guest = BookingDetails.fromJson({
+      'id': bookingId,
+      'propertyId': propertyId,
+      'propertyTitle': 'Property',
+      'coverImageUrl': '/api/v1/media/properties/$propertyId/cover.jpg',
+    });
+    final host = HostBookingRequest.fromJson({
+      'id': bookingId,
+      'guestName': 'Guest',
+      'propertyTitle': 'Property',
+      'property': {
+        'coverImageUrl': '/api/v1/media/properties/$propertyId/cover.jpg',
+      },
+    });
+
+    expect(details.images.map((image) => image.id), ['second', 'first']);
+    expect(details.images.map((image) => image.displayOrder), [1, 0]);
+    expect(
+      guest.coverImageUrl,
+      '/api/v1/media/properties/$propertyId/cover.jpg',
+    );
+    expect(
+      host.coverImageUrl,
+      '/api/v1/media/properties/$propertyId/cover.jpg',
+    );
   });
 
   test('property details read both supported host ID response shapes', () {

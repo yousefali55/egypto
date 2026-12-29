@@ -50,86 +50,86 @@ class AdminState {
   final AdminPendingPage? propertiesPage;
   final bool identityLoading;
   final bool propertiesLoading;
-  final AppErrorType? identityError;
-  final AppErrorType? propertiesError;
+  final AppException? identityError;
+  final AppException? propertiesError;
   final Map<String, dynamic>? detail;
   final AdminIdentityDetails? identityDetails;
   final bool detailLoading;
-  final AppErrorType? detailError;
+  final AppException? detailError;
   final bool processing;
-  final AppErrorType? actionError;
+  final AppException? actionError;
   final List<Map<String, dynamic>> payments;
   final bool paymentsLoading;
-  final AppErrorType? paymentsError;
+  final AppException? paymentsError;
   final List<Map<String, dynamic>> manualReviewPayments;
   final bool manualReviewLoading;
-  final AppErrorType? manualReviewError;
+  final AppException? manualReviewError;
   final Map<String, dynamic>? paymentDetail;
   final bool paymentDetailLoading;
-  final AppErrorType? paymentDetailError;
+  final AppException? paymentDetailError;
   final Object? dashboardStats;
   final bool dashboardLoading;
-  final AppErrorType? dashboardError;
+  final AppException? dashboardError;
   final Object? financialQueue;
   final bool financialQueueLoading;
-  final AppErrorType? financialQueueError;
+  final AppException? financialQueueError;
   final AdminBookingPage? bookingsPage;
   final bool bookingsLoading;
-  final AppErrorType? bookingsError;
+  final AppException? bookingsError;
   final AdminBookingDetails? bookingDetail;
   final bool bookingDetailLoading;
-  final AppErrorType? bookingDetailError;
+  final AppException? bookingDetailError;
 
   AdminState copyWith({
     AdminPendingPage? identityPage,
     AdminPendingPage? propertiesPage,
     bool? identityLoading,
     bool? propertiesLoading,
-    AppErrorType? identityError,
+    AppException? identityError,
     bool clearIdentityError = false,
-    AppErrorType? propertiesError,
+    AppException? propertiesError,
     bool clearPropertiesError = false,
     Map<String, dynamic>? detail,
     bool clearDetail = false,
     AdminIdentityDetails? identityDetails,
     bool clearIdentityDetails = false,
     bool? detailLoading,
-    AppErrorType? detailError,
+    AppException? detailError,
     bool clearDetailError = false,
     bool? processing,
-    AppErrorType? actionError,
+    AppException? actionError,
     bool clearActionError = false,
     List<Map<String, dynamic>>? payments,
     bool? paymentsLoading,
-    AppErrorType? paymentsError,
+    AppException? paymentsError,
     bool clearPaymentsError = false,
     List<Map<String, dynamic>>? manualReviewPayments,
     bool? manualReviewLoading,
-    AppErrorType? manualReviewError,
+    AppException? manualReviewError,
     bool clearManualReviewError = false,
     Map<String, dynamic>? paymentDetail,
     bool clearPaymentDetail = false,
     bool? paymentDetailLoading,
-    AppErrorType? paymentDetailError,
+    AppException? paymentDetailError,
     bool clearPaymentDetailError = false,
     Object? dashboardStats,
     bool clearDashboardStats = false,
     bool? dashboardLoading,
-    AppErrorType? dashboardError,
+    AppException? dashboardError,
     bool clearDashboardError = false,
     Object? financialQueue,
     bool clearFinancialQueue = false,
     bool? financialQueueLoading,
-    AppErrorType? financialQueueError,
+    AppException? financialQueueError,
     bool clearFinancialQueueError = false,
     AdminBookingPage? bookingsPage,
     bool? bookingsLoading,
-    AppErrorType? bookingsError,
+    AppException? bookingsError,
     bool clearBookingsError = false,
     AdminBookingDetails? bookingDetail,
     bool clearBookingDetail = false,
     bool? bookingDetailLoading,
-    AppErrorType? bookingDetailError,
+    AppException? bookingDetailError,
     bool clearBookingDetailError = false,
   }) => AdminState(
     identityPage: identityPage ?? this.identityPage,
@@ -214,7 +214,7 @@ class AdminCubit extends Cubit<AdminState> {
       emit(
         state.copyWith(
           dashboardLoading: false,
-          dashboardError: _errorType(error),
+          dashboardError: _asAppException(error),
         ),
       );
     }
@@ -254,7 +254,7 @@ class AdminCubit extends Cubit<AdminState> {
       emit(
         state.copyWith(
           bookingsLoading: false,
-          bookingsError: _errorType(error),
+          bookingsError: _asAppException(error),
         ),
       );
     }
@@ -275,7 +275,7 @@ class AdminCubit extends Cubit<AdminState> {
       emit(
         state.copyWith(
           bookingDetailLoading: false,
-          bookingDetailError: _errorType(error),
+          bookingDetailError: _asAppException(error),
         ),
       );
     }
@@ -301,7 +301,7 @@ class AdminCubit extends Cubit<AdminState> {
       emit(
         state.copyWith(
           financialQueueLoading: false,
-          financialQueueError: _errorType(error),
+          financialQueueError: _asAppException(error),
         ),
       );
     }
@@ -338,7 +338,9 @@ class AdminCubit extends Cubit<AdminState> {
       await loadFinancialQueue();
       return true;
     } on Object catch (error) {
-      emit(state.copyWith(processing: false, actionError: _errorType(error)));
+      emit(
+        state.copyWith(processing: false, actionError: _asAppException(error)),
+      );
       return false;
     }
   }
@@ -358,7 +360,7 @@ class AdminCubit extends Cubit<AdminState> {
       emit(
         state.copyWith(
           paymentsLoading: false,
-          paymentsError: _errorType(error),
+          paymentsError: _asAppException(error),
         ),
       );
     }
@@ -381,7 +383,7 @@ class AdminCubit extends Cubit<AdminState> {
       emit(
         state.copyWith(
           manualReviewLoading: false,
-          manualReviewError: _errorType(error),
+          manualReviewError: _asAppException(error),
         ),
       );
     }
@@ -402,7 +404,7 @@ class AdminCubit extends Cubit<AdminState> {
       emit(
         state.copyWith(
           paymentDetailLoading: false,
-          paymentDetailError: _errorType(error),
+          paymentDetailError: _asAppException(error),
         ),
       );
     }
@@ -416,7 +418,7 @@ class AdminCubit extends Cubit<AdminState> {
     refresh: loadPendingPayments,
     onConfirmed: () => _removePayment(bookingId),
     onRefreshError: (error) => emit(
-      state.copyWith(processing: false, paymentsError: _errorType(error)),
+      state.copyWith(processing: false, paymentsError: _asAppException(error)),
     ),
   );
 
@@ -426,7 +428,10 @@ class AdminCubit extends Cubit<AdminState> {
         refresh: loadPendingPayments,
         onConfirmed: () => _removePayment(bookingId),
         onRefreshError: (error) => emit(
-          state.copyWith(processing: false, paymentsError: _errorType(error)),
+          state.copyWith(
+            processing: false,
+            paymentsError: _asAppException(error),
+          ),
         ),
       );
 
@@ -440,7 +445,7 @@ class AdminCubit extends Cubit<AdminState> {
     onRefreshError: (error) => emit(
       state.copyWith(
         processing: false,
-        manualReviewError: _errorType(error),
+        manualReviewError: _asAppException(error),
       ),
     ),
   );
@@ -455,7 +460,7 @@ class AdminCubit extends Cubit<AdminState> {
     onRefreshError: (error) => emit(
       state.copyWith(
         processing: false,
-        manualReviewError: _errorType(error),
+        manualReviewError: _asAppException(error),
       ),
     ),
   );
@@ -527,7 +532,7 @@ class AdminCubit extends Cubit<AdminState> {
       emit(
         state.copyWith(
           identityLoading: false,
-          identityError: _errorType(error),
+          identityError: _asAppException(error),
         ),
       );
     }
@@ -566,7 +571,7 @@ class AdminCubit extends Cubit<AdminState> {
       emit(
         state.copyWith(
           propertiesLoading: false,
-          propertiesError: _errorType(error),
+          propertiesError: _asAppException(error),
         ),
       );
     }
@@ -586,7 +591,10 @@ class AdminCubit extends Cubit<AdminState> {
       emit(state.copyWith(identityDetails: details, detailLoading: false));
     } on Object catch (error) {
       emit(
-        state.copyWith(detailLoading: false, detailError: _errorType(error)),
+        state.copyWith(
+          detailLoading: false,
+          detailError: _asAppException(error),
+        ),
       );
     }
   }
@@ -616,7 +624,10 @@ class AdminCubit extends Cubit<AdminState> {
       emit(state.copyWith(detail: detail, detailLoading: false));
     } on Object catch (error) {
       emit(
-        state.copyWith(detailLoading: false, detailError: _errorType(error)),
+        state.copyWith(
+          detailLoading: false,
+          detailError: _asAppException(error),
+        ),
       );
     }
   }
@@ -626,7 +637,7 @@ class AdminCubit extends Cubit<AdminState> {
     refresh: loadPendingIdentity,
     onConfirmed: () => _removeIdentity(userId),
     onRefreshError: (error) => emit(
-      state.copyWith(processing: false, identityError: _errorType(error)),
+      state.copyWith(processing: false, identityError: _asAppException(error)),
     ),
   );
 
@@ -635,7 +646,7 @@ class AdminCubit extends Cubit<AdminState> {
     refresh: loadPendingIdentity,
     onConfirmed: () => _removeIdentity(userId),
     onRefreshError: (error) => emit(
-      state.copyWith(processing: false, identityError: _errorType(error)),
+      state.copyWith(processing: false, identityError: _asAppException(error)),
     ),
   );
 
@@ -644,7 +655,10 @@ class AdminCubit extends Cubit<AdminState> {
     refresh: loadPendingProperties,
     onConfirmed: () => _removeProperty(propertyId),
     onRefreshError: (error) => emit(
-      state.copyWith(processing: false, propertiesError: _errorType(error)),
+      state.copyWith(
+        processing: false,
+        propertiesError: _asAppException(error),
+      ),
     ),
   );
 
@@ -653,7 +667,10 @@ class AdminCubit extends Cubit<AdminState> {
     refresh: loadPendingProperties,
     onConfirmed: () => _removeProperty(propertyId),
     onRefreshError: (error) => emit(
-      state.copyWith(processing: false, propertiesError: _errorType(error)),
+      state.copyWith(
+        processing: false,
+        propertiesError: _asAppException(error),
+      ),
     ),
   );
 
@@ -710,7 +727,9 @@ class AdminCubit extends Cubit<AdminState> {
     try {
       await action();
     } on Object catch (error) {
-      emit(state.copyWith(processing: false, actionError: _errorType(error)));
+      emit(
+        state.copyWith(processing: false, actionError: _asAppException(error)),
+      );
       return false;
     }
     onConfirmed();
@@ -723,6 +742,10 @@ class AdminCubit extends Cubit<AdminState> {
     return true;
   }
 
-  AppErrorType _errorType(Object error) =>
-      error is AppException ? error.errorType : AppErrorType.unknown;
+  AppException _asAppException(Object error) => error is AppException
+      ? error
+      : const AppException(
+          errorType: AppErrorType.unknown,
+          message: 'Something went wrong. Please try again.',
+        );
 }

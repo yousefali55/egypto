@@ -22,6 +22,40 @@ class ApiConstants {
     return Uri.parse(baseUrl).resolve(rootRelativePath).toString();
   }
 
+  static String? resolveMediaUrl(String? path) {
+    if (path == null || path.trim().isEmpty) return null;
+
+    final value = path.trim();
+    final uri = Uri.tryParse(value);
+    if (uri != null && uri.hasScheme) {
+      if ((uri.scheme != 'http' && uri.scheme != 'https') ||
+          !uri.hasAuthority ||
+          uri.host.isEmpty) {
+        return null;
+      }
+      return uri.toString();
+    }
+
+    final base = Uri.parse(baseUrl);
+    final apiPrefix =
+        '/${base.pathSegments.where((segment) => segment.isNotEmpty).join('/')}/';
+    final relativePath = value.startsWith(apiPrefix)
+        ? '/${value.replaceFirst(RegExp(r'^/+'), '')}'
+        : value.startsWith('api/v1/media/')
+        ? '/$value'
+        : value.startsWith('/media/')
+        ? '${base.path}$value'.replaceAll(RegExp(r'//+'), '/')
+        : value.startsWith('media/')
+        ? value
+        : null;
+    if (relativePath == null) return null;
+    final resolved = relativePath.startsWith('/')
+        ? base.resolveUri(Uri.parse(relativePath))
+        : base.resolve(relativePath);
+    if (resolved.scheme != 'http' && resolved.scheme != 'https') return null;
+    return resolved.toString();
+  }
+
   static const String login = 'auth/login';
   static const String register = 'auth/register';
   static const String forgotPassword = 'auth/forgot-password';

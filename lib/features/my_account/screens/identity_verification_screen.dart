@@ -3,40 +3,89 @@ import 'dart:io';
 import 'package:egypto/core/widgets/egypto_loading.dart';
 import 'package:egypto/features/my_account/presentation/identity_verification/identity_image_picker.dart';
 import 'package:egypto/features/my_account/presentation/identity_verification/identity_verification_cubit.dart';
+import 'package:egypto/features/my_account/data/models/identity_verification_status_response.dart';
 import 'package:egypto/generated/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:image_picker/image_picker.dart';
 
-class IdentityVerificationScreen extends StatelessWidget {
-  const IdentityVerificationScreen({super.key, this.currentStatus});
+class IdentityVerificationScreen extends StatefulWidget {
+  const IdentityVerificationScreen({super.key});
 
-  final String? currentStatus;
+  @override
+  State<IdentityVerificationScreen> createState() =>
+      _IdentityVerificationScreenState();
+}
+
+class _IdentityVerificationScreenState
+    extends State<IdentityVerificationScreen> {
+  @override
+  void initState() {
+    super.initState();
+    context.read<IdentityVerificationCubit>().loadStatus();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final status = _normalizeIdentityStatus(currentStatus);
-    if (status.isNotEmpty && status != 'notsubmitted') {
-      return _ExistingIdentityStatusScreen(
-        status: status,
-        onTryAgain: status == 'rejected'
-            ? () => _openResubmission(context)
-            : null,
-      );
-    }
-
     return BlocBuilder<IdentityVerificationCubit, IdentityVerificationState>(
       builder: (context, state) {
+        final strings = S.of(context);
+        final cubit = context.read<IdentityVerificationCubit>();
         if (state.stage == IdentityVerificationStage.submitted) {
           return _SubmissionSuccessScreen(
             onDone: () => Navigator.of(context).pop(true),
           );
         }
+        if (state.statusLoadState == IdentityStatusLoadState.loading) {
+          return _StatusLoadingScreen(
+            title: strings.identityFlowTitle,
+            message: strings.identityStatusLoading,
+          );
+        }
+        if (state.statusLoadState == IdentityStatusLoadState.empty) {
+          return _StatusErrorScreen(
+            title: strings.identityFlowTitle,
+            message: strings.identityStatusEmpty,
+            retryLabel: strings.identityTryAgain,
+            onRetry: () => cubit.loadStatus(forceRefresh: true),
+          );
+        }
+        if (state.statusLoadState == IdentityStatusLoadState.failed) {
+          return _StatusErrorScreen(
+            title: strings.identityFlowTitle,
+            message: _errorMessage(
+              context,
+              state.error ?? IdentityVerificationError.statusUnavailable,
+            ),
+            retryLabel: strings.identityTryAgain,
+            onRetry: () => cubit.loadStatus(forceRefresh: true),
+          );
+        }
+
+        final status = state.identityStatus;
+        if (status == null) {
+          return _StatusErrorScreen(
+            title: strings.identityFlowTitle,
+            message: strings.identityStatusUnavailable,
+            retryLabel: strings.identityTryAgain,
+            onRetry: () => cubit.loadStatus(forceRefresh: true),
+          );
+        }
+        if (status != IdentityVerificationStatus.notSubmitted &&
+            !(status == IdentityVerificationStatus.rejected &&
+                state.isResubmission)) {
+          return _ExistingIdentityStatusScreen(
+            status: status,
+            onTryAgain: status == IdentityVerificationStatus.rejected
+                ? cubit.beginResubmission
+                : null,
+          );
+        }
 
         return Scaffold(
           appBar: AppBar(
-            title: Text(S.of(context).identityFlowTitle),
+            title: Text(strings.identityFlowTitle),
             leading: IconButton(
               tooltip: MaterialLocalizations.of(context).backButtonTooltip,
               icon: const Icon(Icons.arrow_back_rounded),
@@ -97,35 +146,82 @@ class IdentityVerificationScreen extends StatelessWidget {
     );
   }
 
-  Future<void> _openResubmission(BuildContext context) async {
-    final cubit = context.read<IdentityVerificationCubit>();
-    final submitted = await Navigator.of(context).push<bool>(
-      MaterialPageRoute<bool>(
-        builder: (_) => BlocProvider.value(
-          value: cubit,
-          child: const IdentityVerificationScreen(),
-        ),
-      ),
-    );
-    if (submitted == true && context.mounted) {
-      Navigator.of(context).pop(true);
-    }
-  }
-
   String _errorMessage(BuildContext context, IdentityVerificationError error) {
     final strings = S.of(context);
     return switch (error) {
       IdentityVerificationError.imageUnavailable =>
         strings.identityImageUnavailable,
+      IdentityVerificationError.imageEmpty => strings.identityImageEmpty,
+      IdentityVerificationError.unsupportedImage =>
+        strings.identityImageUnsupported,
+      IdentityVerificationError.imageTooLarge => strings.identityImageTooLarge,
+      IdentityVerificationError.uploadTooLarge =>
+        strings.identityUploadTooLarge,
       IdentityVerificationError.permissionDenied =>
         strings.identityPermissionDenied,
       IdentityVerificationError.network => strings.identityNetworkError,
       IdentityVerificationError.unauthorized => strings.identityAuthError,
       IdentityVerificationError.validation => strings.identityValidationError,
       IdentityVerificationError.server => strings.identityServerError,
+      IdentityVerificationError.statusUnavailable =>
+        strings.identityStatusUnavailable,
       IdentityVerificationError.unknown => strings.identityGenericError,
     };
   }
+}
+
+class _StatusLoadingScreen extends StatelessWidget {
+  const _StatusLoadingScreen({required this.title, required this.message});
+
+  final String title;
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text(title)),
+    body: Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const CircularProgressIndicator(),
+          SizedBox(height: 16.h),
+          Text(message, textAlign: TextAlign.center),
+        ],
+      ),
+    ),
+  );
+}
+
+class _StatusErrorScreen extends StatelessWidget {
+  const _StatusErrorScreen({
+    required this.title,
+    required this.message,
+    required this.retryLabel,
+    required this.onRetry,
+  });
+
+  final String title;
+  final String message;
+  final String retryLabel;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text(title)),
+    body: Center(
+      child: Padding(
+        padding: EdgeInsets.all(28.r),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(message, textAlign: TextAlign.center),
+            SizedBox(height: 18.h),
+            FilledButton(onPressed: onRetry, child: Text(retryLabel)),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 class _ProgressHeader extends StatelessWidget {
@@ -727,19 +823,19 @@ class _SubmissionSuccessScreenState extends State<_SubmissionSuccessScreen>
 class _ExistingIdentityStatusScreen extends StatelessWidget {
   const _ExistingIdentityStatusScreen({required this.status, this.onTryAgain});
 
-  final String status;
+  final IdentityVerificationStatus status;
   final VoidCallback? onTryAgain;
 
   @override
   Widget build(BuildContext context) {
     final strings = S.of(context);
     final text = switch (status) {
-      'pending' || 'underreview' => strings.identityPending,
-      'verified' || 'approved' => strings.identityVerified,
-      'rejected' => strings.identityRejected,
-      _ => strings.identityUnknown,
+      IdentityVerificationStatus.notSubmitted => strings.identityNotSubmitted,
+      IdentityVerificationStatus.pending => strings.identityPending,
+      IdentityVerificationStatus.verified => strings.identityVerified,
+      IdentityVerificationStatus.rejected => strings.identityRejected,
     };
-    final description = status == 'rejected'
+    final description = status == IdentityVerificationStatus.rejected
         ? strings.identityRejectedRetryPrompt
         : strings.identityExistingRequest;
     return Scaffold(
@@ -789,6 +885,3 @@ class _ExistingIdentityStatusScreen extends StatelessWidget {
     );
   }
 }
-
-String _normalizeIdentityStatus(String? status) =>
-    status?.trim().toLowerCase().replaceAll(RegExp(r'[\s_-]+'), '') ?? '';

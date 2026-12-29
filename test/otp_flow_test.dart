@@ -7,6 +7,7 @@ import 'package:egypto/core/networking/api_service.dart';
 import 'package:egypto/features/auth/otp/data/repository/otp_repo.dart';
 import 'package:egypto/features/auth/otp/persentaion/cubit/otp_cubit.dart';
 import 'package:egypto/features/auth/otp/persentaion/otp_screen.dart';
+import 'package:egypto/features/auth/widgets/login_or_register_button.dart';
 import 'package:egypto/generated/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -195,33 +196,44 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('default countdown starts at 01:00 with resend disabled', (
+  testWidgets('default countdown starts at 05:00 and survives rebuilds', (
     tester,
   ) async {
-    await tester.pumpWidget(
-      ScreenUtilInit(
-        designSize: const Size(428, 875),
-        child: MaterialApp(
-          localizationsDelegates: const [
-            S.delegate,
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
-          ],
-          supportedLocales: S.delegate.supportedLocales,
-          home: Scaffold(
-            body: OtpCountdown(isResending: false, onResend: () {}),
-          ),
+    var resendCount = 0;
+    Widget countdownApp() => ScreenUtilInit(
+      designSize: const Size(428, 875),
+      child: MaterialApp(
+        localizationsDelegates: const [
+          S.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: S.delegate.supportedLocales,
+        home: Scaffold(
+          body: OtpCountdown(isResending: false, onResend: () => resendCount++),
         ),
       ),
     );
 
-    expect(find.text('01:00'), findsOneWidget);
+    await tester.pumpWidget(countdownApp());
+
+    expect(find.text('05:00'), findsOneWidget);
     expect(find.text('Resend code'), findsNothing);
+    await tester.pump(const Duration(seconds: 90));
+    expect(find.text('03:30'), findsOneWidget);
+
+    await tester.pumpWidget(countdownApp());
+    expect(find.text('03:30'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 210));
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.text('Resend code'), findsOneWidget);
+    await tester.tap(find.text('Resend code'));
+    expect(resendCount, 1);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('successful resend restarts at 01:00', (tester) async {
+  testWidgets('successful resend restarts at 05:00', (tester) async {
     var requestCount = 0;
     final dio = Dio(BaseOptions(baseUrl: 'https://test.invalid/api/v1/'))
       ..httpClientAdapter = _CallbackAdapter((_) async {
@@ -234,10 +246,10 @@ void main() {
     );
 
     await _pumpOtpScreen(tester, cubit);
-    expect(find.text('01:00'), findsOneWidget);
+    expect(find.text('05:00'), findsOneWidget);
     expect(find.text('Resend code'), findsNothing);
 
-    await tester.pump(const Duration(seconds: 60));
+    await tester.pump(const Duration(seconds: 300));
     await tester.pump(const Duration(milliseconds: 250));
     expect(find.text('Resend code'), findsOneWidget);
 
@@ -246,7 +258,57 @@ void main() {
     await tester.pump(const Duration(milliseconds: 250));
 
     expect(requestCount, 1);
-    expect(find.text('01:00'), findsOneWidget);
+    expect(find.text('05:00'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await cubit.close();
+  });
+
+  testWidgets('expired OTP blocks verification until resend succeeds', (
+    tester,
+  ) async {
+    final requests = <RequestOptions>[];
+    final dio = Dio(BaseOptions(baseUrl: 'https://test.invalid/api/v1/'))
+      ..httpClientAdapter = _CallbackAdapter((options) async {
+        requests.add(options);
+        return _jsonResponse(200, {'message': 'ok'});
+      });
+    final cubit = OtpCubit(
+      otpRepo: OtpRepo(ApiService(dio)),
+      email: 'registered@example.test',
+    );
+
+    await _pumpOtpScreen(tester, cubit, locale: const Locale('ar'));
+    await tester.pump(const Duration(seconds: 300));
+    await tester.pump(const Duration(milliseconds: 250));
+
+    expect(
+      find.text('انتهى مؤقت التحقق. اطلب رمزًا جديدًا للمتابعة.'),
+      findsOneWidget,
+    );
+    expect(
+      tester
+          .widget<LoginOrRegisterButton>(find.byType(LoginOrRegisterButton))
+          .onPressed,
+      isNull,
+    );
+    await tester.tap(find.byType(LoginOrRegisterButton));
+    await tester.pump();
+    expect(requests, isEmpty);
+
+    await tester.tap(find.text('إعادة إرسال الرمز'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+
+    expect(requests, hasLength(1));
+    expect(requests.single.uri.path, '/api/v1/auth/resend-otp');
+    expect(find.text('05:00'), findsOneWidget);
+    expect(
+      tester
+          .widget<LoginOrRegisterButton>(find.byType(LoginOrRegisterButton))
+          .onPressed,
+      isNotNull,
+    );
 
     await tester.pumpWidget(const SizedBox.shrink());
     await cubit.close();
@@ -265,7 +327,7 @@ void main() {
     );
 
     await _pumpOtpScreen(tester, cubit);
-    await tester.pump(const Duration(seconds: 60));
+    await tester.pump(const Duration(seconds: 300));
     await tester.pump(const Duration(milliseconds: 250));
     expect(find.text('Resend code'), findsOneWidget);
 
@@ -275,7 +337,7 @@ void main() {
 
     expect(requestCount, 1);
     expect(cubit.state, isA<OtpResendFailure>());
-    expect(find.text('01:00'), findsNothing);
+    expect(find.text('05:00'), findsNothing);
     expect(find.text('Resend code'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
@@ -298,7 +360,7 @@ void main() {
     await tester.pump();
 
     expect(requestCount, 0);
-    expect(find.text('01:00'), findsOneWidget);
+    expect(find.text('05:00'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await cubit.close();
@@ -322,7 +384,7 @@ void main() {
 
     expect(requestCount, 1);
     expect(cubit.state, isA<OtpResent>());
-    expect(find.text('01:00'), findsOneWidget);
+    expect(find.text('05:00'), findsOneWidget);
 
     await _pumpOtpScreen(tester, cubit, autoResendOnOpen: true);
     await tester.pump();
@@ -363,7 +425,7 @@ void main() {
       findsOneWidget,
     );
 
-    await tester.pump(const Duration(seconds: 60));
+    await tester.pump(const Duration(seconds: 300));
     await tester.pump(const Duration(milliseconds: 250));
     expect(find.text('Resend code'), findsOneWidget);
 
@@ -373,7 +435,7 @@ void main() {
 
     expect(requestCount, 2);
     expect(cubit.state, isA<OtpResent>());
-    expect(find.text('01:00'), findsOneWidget);
+    expect(find.text('05:00'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await cubit.close();
@@ -394,17 +456,14 @@ void main() {
           ],
           supportedLocales: S.delegate.supportedLocales,
           home: Scaffold(
-            body: OtpCountdown(
-              duration: const Duration(seconds: 5),
-              isResending: false,
-              onResend: () {},
-            ),
+            body: OtpCountdown(isResending: false, onResend: () {}),
           ),
         ),
       ),
     );
 
     expect(find.text('يمكنك إعادة إرسال الرمز خلال'), findsOneWidget);
+    expect(find.text('05:00'), findsOneWidget);
     expect(
       Directionality.of(tester.element(find.byType(OtpCountdown))),
       TextDirection.rtl,
@@ -416,11 +475,13 @@ Future<void> _pumpOtpScreen(
   WidgetTester tester,
   OtpCubit cubit, {
   bool autoResendOnOpen = false,
+  Locale locale = const Locale('en'),
 }) async {
   await tester.pumpWidget(
     ScreenUtilInit(
       designSize: const Size(428, 875),
       child: MaterialApp(
+        locale: locale,
         localizationsDelegates: const [
           S.delegate,
           GlobalMaterialLocalizations.delegate,

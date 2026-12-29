@@ -21,7 +21,9 @@ class PropertyCreationState {
     this.selectedAmenityIds = const {},
     this.propertyId,
     this.status,
+    this.uploadedImages = const [],
     this.error,
+    this.failure,
     this.failedAt,
     this.canRetry = false,
     this.uploadProgress = 0,
@@ -32,7 +34,9 @@ class PropertyCreationState {
   final Set<String> selectedAmenityIds;
   final String? propertyId;
   final String? status;
+  final List<PropertyImageMetadata> uploadedImages;
   final String? error;
+  final AppException? failure;
   final PropertyCreationStage? failedAt;
   final bool canRetry;
   final double uploadProgress;
@@ -51,6 +55,7 @@ class PropertyCreationCubit extends Cubit<PropertyCreationState> {
   bool _canRetryCreation = true;
   bool _imagesUploaded = false;
   final Set<String> _uploadedImagePaths = {};
+  final List<PropertyImageMetadata> _uploadedImages = [];
   bool _submitRequestSucceeded = false;
 
   Future<void> loadAmenities() async {
@@ -68,6 +73,7 @@ class PropertyCreationCubit extends Cubit<PropertyCreationState> {
           _copy(
             stage: PropertyCreationStage.failed,
             error: exception.message,
+            failure: exception,
             failedAt: PropertyCreationStage.loadingAmenities,
             canRetry: true,
           ),
@@ -103,6 +109,11 @@ class PropertyCreationCubit extends Cubit<PropertyCreationState> {
     List<String> imagePaths,
   ) async {
     if (_isWorking) return;
+    if (_propertyId != null &&
+        state.stage == PropertyCreationStage.failed &&
+        !state.canRetry) {
+      return;
+    }
     if (imagePaths.length < 4) {
       emit(
         _copy(
@@ -130,7 +141,7 @@ class PropertyCreationCubit extends Cubit<PropertyCreationState> {
   }
 
   Future<void> retry({List<String>? imagePaths}) async {
-    if (_isWorking) return;
+    if (_isWorking || !state.canRetry) return;
     if (state.failedAt == PropertyCreationStage.loadingAmenities) {
       await loadAmenities();
       return;
@@ -165,6 +176,7 @@ class PropertyCreationCubit extends Cubit<PropertyCreationState> {
           onImageUploaded: (path) {
             _uploadedImagePaths.add(path);
           },
+          onImageMetadataReceived: _uploadedImages.add,
           onSendProgress: (sent, total) {
             if (isClosed || total <= 0) return;
             emit(_copy(uploadProgress: sent / total));
@@ -190,6 +202,7 @@ class PropertyCreationCubit extends Cubit<PropertyCreationState> {
           _copy(
             stage: PropertyCreationStage.succeeded,
             status: status,
+            uploadedImages: List.unmodifiable(_uploadedImages),
             canRetry: false,
           ),
         );
@@ -199,12 +212,18 @@ class PropertyCreationCubit extends Cubit<PropertyCreationState> {
         _canRetryCreation = _isDefiniteRejection(exception);
       }
       if (!isClosed) {
+        final failedAt = _stageFromException();
+        final canRetry = _propertyId == null
+            ? _canRetryCreation
+            : failedAt != PropertyCreationStage.uploading ||
+                  _isDefiniteUploadRejection(exception);
         emit(
           _copy(
             stage: PropertyCreationStage.failed,
             error: exception.message,
-            failedAt: _stageFromException(),
-            canRetry: _propertyId != null || _canRetryCreation,
+            failure: exception,
+            failedAt: failedAt,
+            canRetry: canRetry,
           ),
         );
       }
@@ -239,12 +258,18 @@ class PropertyCreationCubit extends Cubit<PropertyCreationState> {
       exception.errorType == AppErrorType.validation ||
       exception.errorType == AppErrorType.notFound;
 
+  bool _isDefiniteUploadRejection(AppException exception) =>
+      exception.errorType == AppErrorType.validation ||
+      exception.errorType == AppErrorType.invalidUpload;
+
   PropertyCreationState _copy({
     PropertyCreationStage? stage,
     List<Amenity>? amenities,
     Set<String>? selectedAmenityIds,
     String? status,
+    List<PropertyImageMetadata>? uploadedImages,
     String? error,
+    AppException? failure,
     PropertyCreationStage? failedAt,
     bool? canRetry,
     double? uploadProgress,
@@ -254,7 +279,9 @@ class PropertyCreationCubit extends Cubit<PropertyCreationState> {
     selectedAmenityIds: selectedAmenityIds ?? state.selectedAmenityIds,
     propertyId: _propertyId,
     status: status ?? state.status,
+    uploadedImages: uploadedImages ?? state.uploadedImages,
     error: error,
+    failure: failure,
     failedAt: failedAt,
     canRetry: canRetry ?? state.canRetry,
     uploadProgress: uploadProgress ?? state.uploadProgress,

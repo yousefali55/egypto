@@ -128,13 +128,13 @@ abstract class ApiService {
   );
 
   @PUT('${ApiConstants.properties}/{propertyId}/images/{imageId}/cover')
-  Future<void> setPropertyCoverImage(
+  Future<bool> setPropertyCoverImage(
     @Path('propertyId') String propertyId,
     @Path('imageId') String imageId,
   );
 
   @PUT('${ApiConstants.properties}/{propertyId}/images/reorder')
-  Future<dynamic> reorderPropertyImages(
+  Future<bool> reorderPropertyImages(
     @Path('propertyId') String propertyId,
     @Body() ReorderPropertyImagesRequest request,
   );
@@ -165,6 +165,9 @@ abstract class ApiService {
 
   @GET(ApiConstants.getProfile)
   Future<UserProfileModel> getProfile();
+
+  @DELETE(ApiConstants.getProfile)
+  Future<void> deleteAccount();
 
   @PUT(ApiConstants.getProfile)
   Future<dynamic> updateProfilePhone(@Body() UpdateProfilePhoneRequest request);
@@ -214,9 +217,9 @@ abstract class ApiService {
   @POST(ApiConstants.disputes)
   Future<dynamic> raiseDispute(@Body() RaiseDisputeRequest request);
 
-  @GET('${ApiConstants.media}/{storageKey}')
+  @GET('${ApiConstants.media}/{mediaPath}')
   @DioResponseType(ResponseType.bytes)
-  Future<List<int>> getMedia(@Path('storageKey') String storageKey);
+  Future<List<int>> getMedia(@Path('mediaPath') String mediaPath);
 
   @POST(ApiConstants.bookings)
   Future<CreateBookingResponse> createBooking(

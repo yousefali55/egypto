@@ -9,6 +9,7 @@ class PropertyDetails {
     this.guests,
     this.coverImageUrl,
     this.hostId,
+    this.images = const [],
   });
 
   final String id;
@@ -20,6 +21,7 @@ class PropertyDetails {
   final int? guests;
   final String? coverImageUrl;
   final String? hostId;
+  final List<PropertyDetailsImage> images;
 
   factory PropertyDetails.fromJson(Map<String, dynamic> value) {
     final json = value['property'] is Map
@@ -43,6 +45,41 @@ class PropertyDetails {
       guests: capacity is num ? capacity.toInt() : null,
       coverImageUrl: (json['coverImageUrl'] ?? json['imageUrl'])?.toString(),
       hostId: (json['hostId'] ?? host['id'])?.toString(),
+      images: json['images'] is List
+          ? (json['images'] as List)
+                .whereType<Map>()
+                .map(
+                  (image) => PropertyDetailsImage.fromJson(
+                    Map<String, dynamic>.from(image),
+                  ),
+                )
+                .where((image) => image.url.isNotEmpty)
+                .toList(growable: false)
+          : const [],
     );
   }
+}
+
+class PropertyDetailsImage {
+  const PropertyDetailsImage({
+    required this.id,
+    required this.url,
+    required this.displayOrder,
+    required this.isCover,
+  });
+
+  final String id;
+  final String url;
+  final int displayOrder;
+  final bool isCover;
+
+  factory PropertyDetailsImage.fromJson(Map<String, dynamic> json) =>
+      PropertyDetailsImage(
+        id: json['id']?.toString() ?? '',
+        url: json['url']?.toString() ?? '',
+        displayOrder: json['displayOrder'] is num
+            ? (json['displayOrder'] as num).toInt()
+            : -1,
+        isCover: json['isCover'] == true,
+      );
 }

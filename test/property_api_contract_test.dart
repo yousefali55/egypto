@@ -20,9 +20,256 @@ import 'package:egypto/features/home/data/repository/home_properties_repo.dart';
 import 'package:egypto/features/admin/data/models/admin_pending_page.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/intl.dart' as intl;
 
 void main() {
   const propertyId = '475f7139-9e73-4a9d-bfc5-44e5d792eff3';
+
+  test('server media paths resolve without altering API prefixes', () {
+    final origin = Uri.parse(ApiConstants.baseUrl).origin;
+
+    expect(
+      ApiConstants.resolveMediaUrl(
+        '/api/v1/media/properties/$propertyId/photo.jpg',
+      ),
+      '$origin/api/v1/media/properties/$propertyId/photo.jpg',
+    );
+    expect(
+      ApiConstants.resolveMediaUrl('media/properties/$propertyId/photo.jpg'),
+      '${ApiConstants.baseUrl}media/properties/$propertyId/photo.jpg',
+    );
+    expect(
+      ApiConstants.resolveMediaUrl('/media/properties/$propertyId/photo.jpg'),
+      '${ApiConstants.baseUrl}media/properties/$propertyId/photo.jpg',
+    );
+    expect(
+      ApiConstants.resolveMediaUrl(
+        'api/v1/media/properties/$propertyId/photo.jpg',
+      ),
+      '$origin/api/v1/media/properties/$propertyId/photo.jpg',
+    );
+    expect(
+      ApiConstants.resolveMediaUrl('https://cdn.example.test/photo.jpg'),
+      'https://cdn.example.test/photo.jpg',
+    );
+    expect(
+      ApiConstants.resolveMediaUrl(
+        '$origin/api/v1/media/properties/$propertyId/photo.jpg',
+      ),
+      '$origin/api/v1/media/properties/$propertyId/photo.jpg',
+    );
+    expect(
+      ApiConstants.resolveMediaUrl('properties/$propertyId/photo.jpg'),
+      isNull,
+    );
+    expect(ApiConstants.resolveMediaUrl('file:///photo.jpg'), isNull);
+  });
+
+  test(
+    'property media is anonymous while identity media remains protected',
+    () async {
+      final storage = TokenStorage(_MemorySecureStorage());
+      await storage.saveToken(
+        accessToken: 'current-access-token',
+        refreshToken: 'refresh-token',
+      );
+      final options = BaseOptions(baseUrl: 'https://test.invalid/api/v1/');
+      final refreshDio = Dio(options)
+        ..httpClientAdapter = _CallbackAdapter((_) async => _response({}));
+      final refreshService = RefreshTokenService(
+        apiService: ApiService(refreshDio),
+        tokenStorage: storage,
+      );
+      final requests = <RequestOptions>[];
+      final dio = Dio(options)
+        ..httpClientAdapter = _CallbackAdapter((request) async {
+          requests.add(request);
+          return _response(Uint8List.fromList([1, 2, 3]));
+        });
+      dio.interceptors.add(
+        AuthInterceptor(
+          tokenStorage: storage,
+          refreshTokenService: refreshService,
+          dio: dio,
+        ),
+      );
+
+      final service = ApiService(dio);
+      await service.getMedia('properties/$propertyId/photo.jpg');
+      await service.getMedia('identity-storage-key');
+
+      expect(requests.map((request) => request.method), ['GET', 'GET']);
+      expect(requests.first.headers.containsKey('Authorization'), isFalse);
+      expect(
+        requests.last.headers['Authorization'],
+        'Bearer current-access-token',
+      );
+    },
+  );
+
+  test(
+    'search date query values stay ASCII in Arabic and English locales',
+    () async {
+      final requests = <RequestOptions>[];
+      final service = _service((options) async {
+        requests.add(options);
+        return _response({
+          'items': [],
+          'pageNumber': 1,
+          'totalPages': 0,
+          'totalCount': 0,
+          'hasPreviousPage': false,
+          'hasNextPage': false,
+        });
+      });
+      final previousLocale = intl.Intl.defaultLocale;
+
+      try {
+        final filters = SearchPropertiesFilters(
+          checkIn: DateTime(2026, 12, 31),
+          checkOut: DateTime(2027, 1, 27),
+        );
+        for (final locale in ['ar', 'en']) {
+          intl.Intl.defaultLocale = locale;
+          final parameters = filters.toQueryParameters();
+          expect(parameters, {
+            'checkIn': '2026-12-31',
+            'checkOut': '2027-01-27',
+          });
+          await service.searchProperties(parameters);
+        }
+
+        expect(requests, hasLength(2));
+        for (final request in requests) {
+          expect(request.queryParameters, {
+            'checkIn': '2026-12-31',
+            'checkOut': '2027-01-27',
+          });
+          expect(request.uri.query, contains('checkIn=2026-12-31'));
+          expect(request.uri.query, contains('checkOut=2027-01-27'));
+        }
+
+        intl.Intl.defaultLocale = 'ar';
+        expect(
+          SearchPropertiesFilters(
+            checkIn: DateTime(2026, 1, 2),
+            checkOut: DateTime(2026, 1, 9),
+          ).toQueryParameters(),
+          {'checkIn': '2026-01-02', 'checkOut': '2026-01-09'},
+        );
+      } finally {
+        intl.Intl.defaultLocale = previousLocale;
+      }
+    },
+  );
+
+  test('authentication requests are not retried after HTTP 429', () async {
+    var requestCount = 0;
+    final storage = TokenStorage(_MemorySecureStorage());
+    final options = BaseOptions(baseUrl: 'https://test.invalid/api/v1/');
+    final refreshDio = Dio(options)
+      ..httpClientAdapter = _CallbackAdapter((_) async => _response({}));
+    final refreshService = RefreshTokenService(
+      apiService: ApiService(refreshDio),
+      tokenStorage: storage,
+    );
+    final dio = Dio(options)
+      ..httpClientAdapter = _CallbackAdapter((_) async {
+        requestCount++;
+        return ResponseBody.fromString(
+          jsonEncode({'title': 'TooManyRequests'}),
+          429,
+          headers: {
+            Headers.contentTypeHeader: ['application/problem+json'],
+            'retry-after': ['45'],
+          },
+        );
+      });
+    dio.interceptors.add(
+      AuthInterceptor(
+        tokenStorage: storage,
+        refreshTokenService: refreshService,
+        dio: dio,
+      ),
+    );
+
+    await expectLater(
+      dio.post<dynamic>('auth/login', data: const {}),
+      throwsA(
+        isA<DioException>().having(
+          (error) => error.response?.statusCode,
+          'statusCode',
+          429,
+        ),
+      ),
+    );
+    expect(requestCount, 1);
+  });
+
+  test('cover and reorder mutations require server confirmation', () async {
+    final requests = <RequestOptions>[];
+    final repository = HostPropertiesRepo(
+      _service((options) async {
+        requests.add(options);
+        return _response(true);
+      }),
+    );
+
+    await repository.setPropertyCoverImage(propertyId, 'cover-image');
+    await repository.reorderPropertyImages(
+      propertyId,
+      const ReorderPropertyImagesRequest(
+        imageOrders: [
+          PropertyImageOrderRequest(imageId: 'cover-image', displayOrder: 0),
+          PropertyImageOrderRequest(imageId: 'second-image', displayOrder: 1),
+        ],
+      ),
+    );
+
+    expect(requests.map((request) => request.method), ['PUT', 'PUT']);
+    expect(requests.map((request) => request.path), [
+      'properties/$propertyId/images/cover-image/cover',
+      'properties/$propertyId/images/reorder',
+    ]);
+    expect(requests.last.data, {
+      'imageOrders': [
+        {'imageId': 'cover-image', 'displayOrder': 0},
+        {'imageId': 'second-image', 'displayOrder': 1},
+      ],
+    });
+  });
+
+  test('reorder HTTP 400 and 404 failures remain explicit', () async {
+    for (final statusCode in [400, 404]) {
+      final repository = HostPropertiesRepo(
+        _service(
+          (_) async => ResponseBody.fromString(
+            jsonEncode({
+              'title': statusCode == 400 ? 'Bad Request' : 'Not Found',
+            }),
+            statusCode,
+            headers: {
+              Headers.contentTypeHeader: [Headers.jsonContentType],
+            },
+          ),
+        ),
+      );
+
+      await expectLater(
+        repository.reorderPropertyImages(
+          propertyId,
+          const ReorderPropertyImagesRequest(imageOrders: []),
+        ),
+        throwsA(
+          isA<AppException>().having(
+            (error) => error.diagnostics?.statusCode,
+            'HTTP status',
+            statusCode,
+          ),
+        ),
+      );
+    }
+  });
 
   test('activation is a bodyless POST to the documented endpoint', () async {
     RequestOptions? captured;
@@ -111,7 +358,16 @@ void main() {
       expect(requests[0].data, request.toJson());
 
       await service.uploadPropertyImages(propertyId, [
-        MultipartFile.fromBytes([1, 2, 3], filename: 'one.jpg'),
+        MultipartFile.fromBytes(
+          [0xff, 0xd8, 0xff, 1],
+          filename: 'one.jpg',
+          contentType: DioMediaType('image', 'jpeg'),
+        ),
+        MultipartFile.fromBytes(
+          [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a],
+          filename: 'two.png',
+          contentType: DioMediaType('image', 'png'),
+        ),
       ], null);
       final upload = requests[1];
       expect(upload.method, 'POST');
@@ -121,7 +377,11 @@ void main() {
         startsWith(Headers.multipartFormDataContentType),
       );
       final formData = upload.data as FormData;
-      expect(formData.files.map((entry) => entry.key), ['Files']);
+      expect(formData.files.map((entry) => entry.key), ['Files', 'Files']);
+      expect(
+        formData.files.map((entry) => entry.value.contentType.toString()),
+        ['image/jpeg', 'image/png'],
+      );
 
       final submitted = await service.submitProperty(propertyId);
       expect((submitted as Map<String, dynamic>)['status'], 'Pending');
@@ -735,23 +995,33 @@ void main() {
     () async {
       final directory = await Directory.systemTemp.createTemp('egypto-images-');
       addTearDown(() => directory.delete(recursive: true));
-      final first = await File('${directory.path}/first.jpg').writeAsBytes([1]);
-      final second = await File('${directory.path}/second.jpg')
-          .writeAsBytes([2]);
+      final first = await File('${directory.path}/first.jpg')
+          .writeAsBytes([0xff, 0xd8, 0xff, 1]);
+      final second = await File('${directory.path}/second.png')
+          .writeAsBytes([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1]);
       final requests = <RequestOptions>[];
       final repository = HostPropertiesRepo(
         _service((options) async {
           requests.add(options);
-          return _response({});
+          return _response([
+            {
+              'id': 'image-id',
+              'url': '/api/v1/media/properties/$propertyId/second.png',
+              'displayOrder': 1,
+              'isCover': false,
+            },
+          ]);
         }),
       );
       final confirmed = <String>[];
+      final metadata = <PropertyImageMetadata>[];
 
       await repository.uploadPropertyImages(
         propertyId,
         [first.path, second.path],
         alreadyUploadedPaths: {first.path},
         onImageUploaded: confirmed.add,
+        onImageMetadataReceived: metadata.add,
       );
 
       expect(confirmed, [second.path]);
@@ -760,6 +1030,147 @@ void main() {
       final formData = requests.single.data as FormData;
       expect(formData.files.map((entry) => entry.key), ['Files']);
       expect(formData.files, hasLength(1));
+      expect(formData.files.single.value.contentType.toString(), 'image/png');
+      expect(
+        metadata.single.url,
+        '/api/v1/media/properties/$propertyId/second.png',
+      );
+      expect(metadata.single.displayOrder, 1);
+      expect(metadata.single.isCover, isFalse);
+    },
+  );
+
+  test('sends multiple selected images as repeated Files parts', () async {
+    final directory = await Directory.systemTemp.createTemp('egypto-images-');
+    addTearDown(() => directory.delete(recursive: true));
+    final first = await File('${directory.path}/first.jpg')
+        .writeAsBytes([0xff, 0xd8, 0xff, 1]);
+    final second = await File('${directory.path}/second.webp').writeAsBytes([
+      0x52,
+      0x49,
+      0x46,
+      0x46,
+      0,
+      0,
+      0,
+      0,
+      0x57,
+      0x45,
+      0x42,
+      0x50,
+    ]);
+    RequestOptions? request;
+    final repository = HostPropertiesRepo(
+      _service((options) async {
+        request = options;
+        return _response([
+          {
+            'id': 'first-image',
+            'url': '/api/v1/media/properties/$propertyId/first.jpg',
+            'displayOrder': 0,
+            'isCover': true,
+          },
+          {
+            'id': 'second-image',
+            'url': '/api/v1/media/properties/$propertyId/second.webp',
+            'displayOrder': 1,
+            'isCover': false,
+          },
+        ]);
+      }),
+    );
+    final images = <PropertyImageMetadata>[];
+
+    await repository.uploadPropertyImages(propertyId, [
+      first.path,
+      second.path,
+    ], onImageMetadataReceived: images.add);
+
+    final formData = request!.data as FormData;
+    expect(formData.files.map((entry) => entry.key), ['Files', 'Files']);
+    expect(formData.files.map((entry) => entry.value.contentType.toString()), [
+      'image/jpeg',
+      'image/webp',
+    ]);
+    expect(images.map((image) => image.url), [
+      '/api/v1/media/properties/$propertyId/first.jpg',
+      '/api/v1/media/properties/$propertyId/second.webp',
+    ]);
+    expect(images.map((image) => image.isCover), [true, false]);
+  });
+
+  test(
+    'sniffs content type and rejects invalid or oversized images locally',
+    () async {
+      final directory = await Directory.systemTemp.createTemp('egypto-image-');
+      addTearDown(() => directory.delete(recursive: true));
+      final mislabeledPng = await File('${directory.path}/photo.jpg')
+          .writeAsBytes([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1]);
+      final invalidImage = await File('${directory.path}/not-an-image.jpg')
+          .writeAsBytes([1, 2, 3]);
+      final oversizedImage = File('${directory.path}/large.jpg');
+      final oversizedHandle = await oversizedImage.open(mode: FileMode.write);
+      await oversizedHandle.writeFrom([0xff, 0xd8, 0xff]);
+      await oversizedHandle.truncate(5 * 1024 * 1024 + 1);
+      await oversizedHandle.close();
+
+      final requests = <RequestOptions>[];
+      final repository = HostPropertiesRepo(
+        _service((options) async {
+          requests.add(options);
+          return _response([
+            {
+              'id': 'image-id',
+              'url': '/api/v1/media/properties/$propertyId/photo.png',
+              'displayOrder': 0,
+              'isCover': true,
+            },
+          ]);
+        }),
+      );
+
+      await repository.uploadPropertyImages(propertyId, [mislabeledPng.path]);
+      final formData = requests.single.data as FormData;
+      expect(formData.files.single.value.contentType.toString(), 'image/png');
+
+      for (final path in [invalidImage.path, oversizedImage.path]) {
+        await expectLater(
+          repository.uploadPropertyImages(propertyId, [path]),
+          throwsA(
+            isA<AppException>().having(
+              (error) => error.errorType,
+              'errorType',
+              AppErrorType.invalidUpload,
+            ),
+          ),
+        );
+      }
+      expect(requests, hasLength(1));
+    },
+  );
+
+  test(
+    'rejects more than ten property images before accessing files',
+    () async {
+      final repository = HostPropertiesRepo(
+        _service((_) async {
+          fail('An invalid image count must not send a request.');
+        }),
+      );
+
+      await expectLater(
+        repository.uploadPropertyImages(
+          propertyId,
+          List.generate(11, (index) => 'image-$index'),
+        ),
+        throwsA(
+          isA<AppException>().having(
+            (error) => error.errorType,
+            'errorType',
+            AppErrorType.invalidUpload,
+          ),
+        ),
+      );
     },
   );
 }
@@ -770,7 +1181,7 @@ ApiService _service(Future<ResponseBody> Function(RequestOptions) callback) {
   return ApiService(dio);
 }
 
-ResponseBody _response(Map<String, dynamic> body) => ResponseBody.fromString(
+ResponseBody _response(Object body) => ResponseBody.fromString(
   jsonEncode(body),
   200,
   headers: {

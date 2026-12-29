@@ -158,6 +158,43 @@ void main() {
     },
   );
 
+  testWidgets('property gallery uses server image order and media URLs', (
+    tester,
+  ) async {
+    repository.propertyImages = const [
+      PropertyDetailsImage(
+        id: 'first',
+        url: '/api/v1/media/properties/property-1/first.jpg',
+        displayOrder: 0,
+        isCover: true,
+      ),
+      PropertyDetailsImage(
+        id: 'second',
+        url: '/api/v1/media/properties/property-1/second.jpg',
+        displayOrder: 1,
+        isCover: false,
+      ),
+    ];
+    await tester.pumpWidget(_app());
+    await tester.pump();
+
+    final gallery = find.byType(PageView).first;
+    final pageView = tester.widget<PageView>(gallery);
+    expect(pageView.scrollDirection, Axis.horizontal);
+
+    final children = pageView.childrenDelegate as SliverChildListDelegate;
+    final networkImages = children.children
+        .whereType<Image>()
+        .map((image) => image.image)
+        .whereType<NetworkImage>()
+        .map((image) => image.url)
+        .toList();
+    expect(networkImages, [
+      'https://api.egyptoasset.com/api/v1/media/properties/property-1/first.jpg',
+      'https://api.egyptoasset.com/api/v1/media/properties/property-1/second.jpg',
+    ]);
+  });
+
   testWidgets(
     'availability load failure shows load error instead of blocking as dates unavailable',
     (tester) async {
@@ -289,6 +326,7 @@ class _BookingRepository extends BookingRepository {
   int availabilityCalls = 0;
   String? propertyHostId;
   int createCalls = 0;
+  List<PropertyDetailsImage> propertyImages = const [];
 
   @override
   Future<PropertyDetails> getProperty(String propertyId) async =>
@@ -296,6 +334,7 @@ class _BookingRepository extends BookingRepository {
         id: 'property-1',
         title: 'Waterfront apartment',
         hostId: propertyHostId,
+        images: propertyImages,
       );
 
   @override

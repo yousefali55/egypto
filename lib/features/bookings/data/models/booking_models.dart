@@ -184,6 +184,7 @@ class BookingDetails {
     this.checkOutDate,
     this.status,
     this.financialSnapshot = const BookingFinancialSnapshot(),
+    this.coverImageUrl,
     this.paymentStatus,
     this.createdAt,
     this.expiresAt,
@@ -205,6 +206,7 @@ class BookingDetails {
   final DateTime? checkInDate;
   final DateTime? checkOutDate;
   final String? status;
+  final String? coverImageUrl;
   final BookingFinancialSnapshot financialSnapshot;
   final String? paymentStatus;
   final DateTime? createdAt;
@@ -229,6 +231,9 @@ class BookingDetails {
       propertyTitle: _asString(json['propertyTitle']).isNotEmpty
           ? _asString(json['propertyTitle'])
           : _asString(property['title']),
+      coverImageUrl:
+          _nullableString(json['coverImageUrl']) ??
+          _nullableString(property['coverImageUrl']),
       propertyAddress:
           _nullableString(property['address']) ??
           _nullableString(json['propertyAddress']),
@@ -277,6 +282,7 @@ class BookingDetails {
       id: id,
       propertyId: propertyId,
       propertyTitle: propertyTitle,
+      coverImageUrl: coverImageUrl,
       propertyAddress: propertyAddress,
       checkInDate: checkInDate,
       checkOutDate: checkOutDate,
@@ -353,6 +359,7 @@ class HostBookingRequest {
     this.numberOfNights,
     this.status,
     this.paymentStatus,
+    this.coverImageUrl,
   });
 
   final String id;
@@ -365,6 +372,7 @@ class HostBookingRequest {
   final int? numberOfNights;
   final String? status;
   final String? paymentStatus;
+  final String? coverImageUrl;
 
   factory HostBookingRequest.fromJson(Map<String, dynamic> json) {
     final snapshot = _asMap(json['financialSnapshot']);
@@ -372,6 +380,9 @@ class HostBookingRequest {
       id: _asString(json['id']),
       guestName: _asString(json['guestName']),
       propertyTitle: _asString(json['propertyTitle']),
+      coverImageUrl:
+          _nullableString(json['coverImageUrl']) ??
+          _nullableString(_asMap(json['property'])['coverImageUrl']),
       checkInDate: _asDate(json['checkInDate']),
       checkOutDate: _asDate(json['checkOutDate']),
       grossAmount:

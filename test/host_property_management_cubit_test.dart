@@ -31,7 +31,16 @@ void main() {
     'omits amenity IDs when the detail response did not return them',
     () async {
       final repository = _HostPropertiesRepo()
-        ..property = {'id': propertyId, 'title': 'Cairo home'};
+        ..property = {
+          'id': propertyId,
+          'title': 'Cairo home',
+          'images': [
+            {
+              'id': imageId,
+              'url': '/api/v1/media/properties/$propertyId/image.jpg',
+            },
+          ],
+        };
       final cubit = HostPropertyManagementCubit(repository, propertyId);
       addTearDown(cubit.close);
       await cubit.load();
@@ -50,7 +59,20 @@ void main() {
 
   test('image operations and availability use the property ID', () async {
     final repository = _HostPropertiesRepo()
-      ..property = {'id': propertyId, 'title': 'Cairo home'};
+      ..property = {
+        'id': propertyId,
+        'title': 'Cairo home',
+        'images': [
+          {
+            'id': imageId,
+            'url': '/api/v1/media/properties/$propertyId/image.jpg',
+          },
+          {
+            'id': 'second-image',
+            'url': '/api/v1/media/properties/$propertyId/second.jpg',
+          },
+        ],
+      };
     final cubit = HostPropertyManagementCubit(repository, propertyId);
     addTearDown(cubit.close);
     await cubit.load();
@@ -62,6 +84,7 @@ void main() {
         const ReorderPropertyImagesRequest(
           imageOrders: [
             PropertyImageOrderRequest(imageId: imageId, displayOrder: 0),
+            PropertyImageOrderRequest(imageId: 'second-image', displayOrder: 1),
           ],
         ),
       ),
@@ -73,8 +96,10 @@ void main() {
     expect(repository.coverImageIds, [imageId]);
     expect(repository.deletedImageIds, [imageId]);
     expect(
-      repository.reorderRequests.single.imageOrders.single.imageId,
-      imageId,
+      repository.reorderRequests.single.imageOrders.map(
+        (order) => order.imageId,
+      ),
+      [imageId, 'second-image'],
     );
     expect(repository.uploadedPaths.single, ['image-a.png']);
     expect(repository.availabilityQueries, [(propertyId, 11, 2026)]);
@@ -82,6 +107,62 @@ void main() {
       {'date': '2026-11-01', 'available': true},
     ]);
   });
+
+  test('rejects reorder requests that omit a property image', () async {
+    final repository = _HostPropertiesRepo()
+      ..property = {
+        'id': propertyId,
+        'images': [
+          {'id': imageId},
+          {'id': 'another-image'},
+        ],
+      };
+    final cubit = HostPropertyManagementCubit(repository, propertyId);
+    addTearDown(cubit.close);
+    await cubit.load();
+
+    final result = await cubit.reorderImages(
+      const ReorderPropertyImagesRequest(
+        imageOrders: [
+          PropertyImageOrderRequest(imageId: imageId, displayOrder: 0),
+        ],
+      ),
+    );
+
+    expect(result, isFalse);
+    expect(repository.reorderRequests, isEmpty);
+    expect(cubit.state.operationError, isA<FormatException>());
+  });
+
+  test(
+    'rejects duplicate display orders before calling the repository',
+    () async {
+      final repository = _HostPropertiesRepo()
+        ..property = {
+          'id': propertyId,
+          'images': [
+            {'id': imageId},
+            {'id': 'second-image'},
+          ],
+        };
+      final cubit = HostPropertyManagementCubit(repository, propertyId);
+      addTearDown(cubit.close);
+      await cubit.load();
+
+      final result = await cubit.reorderImages(
+        const ReorderPropertyImagesRequest(
+          imageOrders: [
+            PropertyImageOrderRequest(imageId: imageId, displayOrder: 0),
+            PropertyImageOrderRequest(imageId: 'second-image', displayOrder: 0),
+          ],
+        ),
+      );
+
+      expect(result, isFalse);
+      expect(repository.reorderRequests, isEmpty);
+      expect(cubit.state.operationError, isA<FormatException>());
+    },
+  );
 
   test(
     'exposes availability failures without replacing them with empty data',
@@ -172,6 +253,7 @@ class _HostPropertiesRepo extends HostPropertiesRepo {
     List<String> paths, {
     Set<String> alreadyUploadedPaths = const {},
     void Function(String)? onImageUploaded,
+    void Function(PropertyImageMetadata)? onImageMetadataReceived,
     ProgressCallback? onSendProgress,
   }) async {
     uploadedPaths.add(paths);

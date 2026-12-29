@@ -164,14 +164,84 @@ void main() {
       ),
     );
 
-    expect(find.text('01:00'), findsOneWidget);
-    await tester.pump(const Duration(seconds: 60));
+    expect(find.text('05:00'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 300));
     await tester.pump(const Duration(milliseconds: 250));
 
     expect(requests, hasLength(1));
     expect(requests.single.uri.path, '/api/v1/auth/forgot-password');
     expect(_decodeBody(requests.single.data), {'email': 'user@example.test'});
-    expect(find.text('01:00'), findsOneWidget);
+    expect(find.text('05:00'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await cubit.close();
+  });
+
+  testWidgets('expired reset code blocks submission until resend succeeds', (
+    tester,
+  ) async {
+    final resendResponse = Completer<ResponseBody>();
+    final requestStarted = Completer<void>();
+    final requests = <RequestOptions>[];
+    final cubit = ResetPasswordCubit(
+      PasswordRecoveryRepo(
+        _apiService((options) {
+          requests.add(options);
+          if (!requestStarted.isCompleted) requestStarted.complete();
+          return resendResponse.future;
+        }),
+      ),
+    );
+
+    await tester.pumpWidget(
+      _testApp(
+        BlocProvider.value(
+          value: cubit,
+          child: const ResetPasswordScreen(email: 'user@example.test'),
+        ),
+      ),
+    );
+    final fields = find.byType(TextFormField);
+    tester.widget<Pinput>(find.byType(Pinput)).controller!.text = '123456';
+    await tester.enterText(fields.at(0), 'Password123');
+    await tester.enterText(fields.at(1), 'Password123');
+    await tester.pump(const Duration(seconds: 300));
+    await requestStarted.future;
+    await tester.pump();
+
+    expect(
+      find.text(
+        'The verification timer has ended. Request a new code to continue.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      tester
+          .widget<LoginOrRegisterButton>(find.byType(LoginOrRegisterButton))
+          .onPressed,
+      isNull,
+    );
+    await tester.tap(find.byType(LoginOrRegisterButton));
+    await tester.pump();
+    expect(requests, hasLength(1));
+
+    resendResponse.complete(_response());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+
+    expect(find.text('05:00'), findsOneWidget);
+    expect(
+      find.text(
+        'The verification timer has ended. Request a new code to continue.',
+      ),
+      findsNothing,
+    );
+    expect(
+      tester
+          .widget<LoginOrRegisterButton>(find.byType(LoginOrRegisterButton))
+          .onPressed,
+      isNotNull,
+    );
 
     await tester.pumpWidget(const SizedBox.shrink());
     await cubit.close();
@@ -202,7 +272,7 @@ void main() {
         ),
       );
 
-      await tester.pump(const Duration(seconds: 60));
+      await tester.pump(const Duration(seconds: 300));
       await tester.pump(const Duration(milliseconds: 250));
       expect(requestCount, 1);
       expect(find.text('Resend code'), findsOneWidget);
@@ -211,7 +281,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 250));
       expect(requestCount, 2);
-      expect(find.text('01:00'), findsOneWidget);
+      expect(find.text('05:00'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox.shrink());
       await cubit.close();

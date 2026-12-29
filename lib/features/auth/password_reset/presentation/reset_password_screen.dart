@@ -31,6 +31,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
   int _countdownRestartKey = 0;
   bool _passwordVisible = false;
   bool _confirmPasswordVisible = false;
+  bool _isCodeExpired = false;
 
   @override
   void dispose() {
@@ -51,7 +52,10 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
               Navigator.of(context).pop(true);
             } else if (state is ResetPasswordResent) {
               _otpController.clear();
-              setState(() => _countdownRestartKey++);
+              setState(() {
+                _countdownRestartKey++;
+                _isCodeExpired = false;
+              });
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   backgroundColor: AppColors.green,
@@ -88,10 +92,24 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                       onResend: () => context
                           .read<ResetPasswordCubit>()
                           .resendResetCode(widget.email),
-                      onExpired: () => context
-                          .read<ResetPasswordCubit>()
-                          .resendResetCode(widget.email),
+                      onExpired: () {
+                        setState(() => _isCodeExpired = true);
+                        context.read<ResetPasswordCubit>().resendResetCode(
+                          widget.email,
+                        );
+                      },
                     ),
+                    if (_isCodeExpired) ...[
+                      SizedBox(height: 8.h),
+                      Text(
+                        strings.otpVerificationTimerExpired,
+                        textAlign: TextAlign.center,
+                        style: GoogleFonts.cairo(
+                          color: Theme.of(context).colorScheme.error,
+                          fontSize: 13.sp,
+                        ),
+                      ),
+                    ],
                     SizedBox(height: 30.h),
                     TextFormField(
                       controller: _passwordController,
@@ -160,7 +178,9 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                     else
                       LoginOrRegisterButton(
                         buttonText: strings.resetPassword,
-                        onPressed: () => _submit(context),
+                        onPressed: _isCodeExpired
+                            ? null
+                            : () => _submit(context),
                       ),
                   ],
                 ),
@@ -206,6 +226,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
   }
 
   void _submit(BuildContext context) {
+    if (_isCodeExpired) return;
     if (_formKey.currentState?.validate() != true) return;
     if (!RegExp(r'^[0-9]{6}$').hasMatch(_otpController.text)) {
       ScaffoldMessenger.of(context).showSnackBar(

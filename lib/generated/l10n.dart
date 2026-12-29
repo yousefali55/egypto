@@ -550,6 +550,16 @@ class S {
     );
   }
 
+  /// `Too many requests. Please wait {seconds} seconds before trying again.`
+  String apiRateLimited(int seconds) {
+    return Intl.message(
+      'Too many requests. Please wait $seconds seconds before trying again.',
+      name: 'apiRateLimited',
+      desc: '',
+      args: [seconds],
+    );
+  }
+
   /// `Change Password`
   String get changePassword {
     return Intl.message(
@@ -850,11 +860,61 @@ class S {
     return Intl.message('Location', name: 'location', desc: '', args: []);
   }
 
-  /// `Cairo, Egypt`
-  String get homeLocation {
+  /// `Detecting your location…`
+  String get homeLocationDetecting {
     return Intl.message(
-      'Cairo, Egypt',
-      name: 'homeLocation',
+      'Detecting your location…',
+      name: 'homeLocationDetecting',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Location unavailable`
+  String get homeLocationUnavailable {
+    return Intl.message(
+      'Location unavailable',
+      name: 'homeLocationUnavailable',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Location permission was denied. Tap to try again.`
+  String get homeLocationPermissionDenied {
+    return Intl.message(
+      'Location permission was denied. Tap to try again.',
+      name: 'homeLocationPermissionDenied',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Allow location access in app settings to detect your area.`
+  String get homeLocationPermissionPermanentlyDenied {
+    return Intl.message(
+      'Allow location access in app settings to detect your area.',
+      name: 'homeLocationPermissionPermanentlyDenied',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Turn on location services to detect your area.`
+  String get homeLocationServicesDisabled {
+    return Intl.message(
+      'Turn on location services to detect your area.',
+      name: 'homeLocationServicesDisabled',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Couldn't determine your location. Check your connection and try again.`
+  String get homeLocationLookupFailed {
+    return Intl.message(
+      'Couldn\'t determine your location. Check your connection and try again.',
+      name: 'homeLocationLookupFailed',
       desc: '',
       args: [],
     );
@@ -2108,6 +2168,86 @@ class S {
     return Intl.message('Cancel', name: 'cancel', desc: '', args: []);
   }
 
+  /// `Delete Account`
+  String get deleteAccount {
+    return Intl.message(
+      'Delete Account',
+      name: 'deleteAccount',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Deleting your account is permanent. Your personal data will be removed and you will no longer be able to sign in.`
+  String get deleteAccountConfirmationMessage {
+    return Intl.message(
+      'Deleting your account is permanent. Your personal data will be removed and you will no longer be able to sign in.',
+      name: 'deleteAccountConfirmationMessage',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Confirm permanent deletion`
+  String get deleteAccountFinalConfirmationTitle {
+    return Intl.message(
+      'Confirm permanent deletion',
+      name: 'deleteAccountFinalConfirmationTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `This action cannot be undone. Delete your account now?`
+  String get deleteAccountFinalConfirmationMessage {
+    return Intl.message(
+      'This action cannot be undone. Delete your account now?',
+      name: 'deleteAccountFinalConfirmationMessage',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Could not delete your account. Please try again.`
+  String get deleteAccountFailure {
+    return Intl.message(
+      'Could not delete your account. Please try again.',
+      name: 'deleteAccountFailure',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `You cannot delete your account while you have active or upcoming bookings as a guest or host.`
+  String get accountDeletionBlockedByBookings {
+    return Intl.message(
+      'You cannot delete your account while you have active or upcoming bookings as a guest or host.',
+      name: 'accountDeletionBlockedByBookings',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Your account was deleted, but saved sign-in data could not be fully cleared. The current app session has been blocked.`
+  String get accountDeletionCleanupFailed {
+    return Intl.message(
+      'Your account was deleted, but saved sign-in data could not be fully cleared. The current app session has been blocked.',
+      name: 'accountDeletionCleanupFailed',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The verification timer has ended. Request a new code to continue.`
+  String get otpVerificationTimerExpired {
+    return Intl.message(
+      'The verification timer has ended. Request a new code to continue.',
+      name: 'otpVerificationTimerExpired',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Log out`
   String get logout {
     return Intl.message('Log out', name: 'logout', desc: '', args: []);
@@ -2428,11 +2568,81 @@ class S {
     );
   }
 
+  /// `Loading your identity verification status…`
+  String get identityStatusLoading {
+    return Intl.message(
+      'Loading your identity verification status…',
+      name: 'identityStatusLoading',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Couldn't load your identity status. Please try again.`
+  String get identityStatusUnavailable {
+    return Intl.message(
+      'Couldn\'t load your identity status. Please try again.',
+      name: 'identityStatusUnavailable',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The service returned no usable identity status. Please try again.`
+  String get identityStatusEmpty {
+    return Intl.message(
+      'The service returned no usable identity status. Please try again.',
+      name: 'identityStatusEmpty',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `This image could not be opened. Please choose it again.`
   String get identityImageUnavailable {
     return Intl.message(
       'This image could not be opened. Please choose it again.',
       name: 'identityImageUnavailable',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The selected image is empty. Please choose another image.`
+  String get identityImageEmpty {
+    return Intl.message(
+      'The selected image is empty. Please choose another image.',
+      name: 'identityImageEmpty',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Choose an image in JPEG, PNG, or WebP format.`
+  String get identityImageUnsupported {
+    return Intl.message(
+      'Choose an image in JPEG, PNG, or WebP format.',
+      name: 'identityImageUnsupported',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Each image must be 5 MB or smaller.`
+  String get identityImageTooLarge {
+    return Intl.message(
+      'Each image must be 5 MB or smaller.',
+      name: 'identityImageTooLarge',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The selected images exceed the server's total upload limit. Choose smaller images and try again.`
+  String get identityUploadTooLarge {
+    return Intl.message(
+      'The selected images exceed the server\'s total upload limit. Choose smaller images and try again.',
+      name: 'identityUploadTooLarge',
       desc: '',
       args: [],
     );
@@ -2713,6 +2923,176 @@ class S {
     return Intl.message('Address', name: 'addressLabel', desc: '', args: []);
   }
 
+  /// `Is the property at your current location?`
+  String get propertyLocationQuestion {
+    return Intl.message(
+      'Is the property at your current location?',
+      name: 'propertyLocationQuestion',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Yes, use my current location`
+  String get useCurrentLocationForProperty {
+    return Intl.message(
+      'Yes, use my current location',
+      name: 'useCurrentLocationForProperty',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `No, I'll select the property location on the map`
+  String get choosePropertyLocationOnMap {
+    return Intl.message(
+      'No, I\'ll select the property location on the map',
+      name: 'choosePropertyLocationOnMap',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Getting your current location…`
+  String get currentPropertyLocationLoading {
+    return Intl.message(
+      'Getting your current location…',
+      name: 'currentPropertyLocationLoading',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Your current location was selected for the property.`
+  String get currentPropertyLocationSelected {
+    return Intl.message(
+      'Your current location was selected for the property.',
+      name: 'currentPropertyLocationSelected',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Couldn't determine your current location. Check location services and try again.`
+  String get currentPropertyLocationUnavailable {
+    return Intl.message(
+      'Couldn\'t determine your current location. Check location services and try again.',
+      name: 'currentPropertyLocationUnavailable',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Select property location`
+  String get propertyLocationMapTitle {
+    return Intl.message(
+      'Select property location',
+      name: 'propertyLocationMapTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Loading map…`
+  String get propertyLocationMapLoading {
+    return Intl.message(
+      'Loading map…',
+      name: 'propertyLocationMapLoading',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The map couldn't load. Check your connection and try again.`
+  String get propertyLocationMapLoadFailure {
+    return Intl.message(
+      'The map couldn\'t load. Check your connection and try again.',
+      name: 'propertyLocationMapLoadFailure',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Tap the map to place a pin at the property. Tap another point to move it.`
+  String get propertyLocationMapTapHint {
+    return Intl.message(
+      'Tap the map to place a pin at the property. Tap another point to move it.',
+      name: 'propertyLocationMapTapHint',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Selected property location`
+  String get propertyLocationMapMarker {
+    return Intl.message(
+      'Selected property location',
+      name: 'propertyLocationMapMarker',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Confirm location`
+  String get confirmPropertyLocation {
+    return Intl.message(
+      'Confirm location',
+      name: 'confirmPropertyLocation',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Cancel location selection`
+  String get cancelLocationSelection {
+    return Intl.message(
+      'Cancel location selection',
+      name: 'cancelLocationSelection',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The property location was selected.`
+  String get propertyMapLocationSelected {
+    return Intl.message(
+      'The property location was selected.',
+      name: 'propertyMapLocationSelected',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The location coordinates are invalid.`
+  String get invalidPropertyCoordinates {
+    return Intl.message(
+      'The location coordinates are invalid.',
+      name: 'invalidPropertyCoordinates',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `App settings`
+  String get openAppSettingsLabel {
+    return Intl.message(
+      'App settings',
+      name: 'openAppSettingsLabel',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Location settings`
+  String get openLocationSettingsLabel {
+    return Intl.message(
+      'Location settings',
+      name: 'openLocationSettingsLabel',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Latitude`
   String get latitudeLabel {
     return Intl.message('Latitude', name: 'latitudeLabel', desc: '', args: []);
@@ -2843,6 +3223,46 @@ class S {
     return Intl.message(
       'The property action couldn\'t be completed. Check your connection and try again.',
       name: 'propertyWorkflowError',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The server rejected the property details. Check the entered values and try again.`
+  String get propertyRequestRejected {
+    return Intl.message(
+      'The server rejected the property details. Check the entered values and try again.',
+      name: 'propertyRequestRejected',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Use valid JPEG, PNG, or WebP images no larger than 5 MB each.`
+  String get propertyImageRejected {
+    return Intl.message(
+      'Use valid JPEG, PNG, or WebP images no larger than 5 MB each.',
+      name: 'propertyImageRejected',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The upload result could not be confirmed. The images were not sent again to avoid duplicates; check the property before retrying.`
+  String get propertyUploadUnconfirmed {
+    return Intl.message(
+      'The upload result could not be confirmed. The images were not sent again to avoid duplicates; check the property before retrying.',
+      name: 'propertyUploadUnconfirmed',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `A property can have no more than 10 images.`
+  String get maximumPropertyImages {
+    return Intl.message(
+      'A property can have no more than 10 images.',
+      name: 'maximumPropertyImages',
       desc: '',
       args: [],
     );
@@ -4083,56 +4503,6 @@ class S {
     );
   }
 
-  /// `The API does not document an image list shape. Use image IDs exactly as returned in the property details.`
-  String get imageIdsUnavailableNote {
-    return Intl.message(
-      'The API does not document an image list shape. Use image IDs exactly as returned in the property details.',
-      name: 'imageIdsUnavailableNote',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `Raw property details`
-  String get propertyResponseDetails {
-    return Intl.message(
-      'Raw property details',
-      name: 'propertyResponseDetails',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `Image ID`
-  String get propertyImageIdLabel {
-    return Intl.message(
-      'Image ID',
-      name: 'propertyImageIdLabel',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `Paste the image UUID from the property details.`
-  String get imageUuidHint {
-    return Intl.message(
-      'Paste the image UUID from the property details.',
-      name: 'imageUuidHint',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `Enter a valid image UUID.`
-  String get invalidImageId {
-    return Intl.message(
-      'Enter a valid image UUID.',
-      name: 'invalidImageId',
-      desc: '',
-      args: [],
-    );
-  }
-
   /// `Set cover image`
   String get setPropertyCoverTitle {
     return Intl.message(
@@ -4158,6 +4528,71 @@ class S {
     return Intl.message(
       'Set as cover',
       name: 'setCoverImage',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Cover photo`
+  String get coverPhoto {
+    return Intl.message('Cover photo', name: 'coverPhoto', desc: '', args: []);
+  }
+
+  /// `Choose the photo visitors will see as the property's main image.`
+  String get propertyImageManagementHint {
+    return Intl.message(
+      'Choose the photo visitors will see as the property\'s main image.',
+      name: 'propertyImageManagementHint',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Drag photos using the handle to change their order.`
+  String get propertyImageReorderHint {
+    return Intl.message(
+      'Drag photos using the handle to change their order.',
+      name: 'propertyImageReorderHint',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Move photo earlier`
+  String get movePhotoEarlier {
+    return Intl.message(
+      'Move photo earlier',
+      name: 'movePhotoEarlier',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Move photo later`
+  String get movePhotoLater {
+    return Intl.message(
+      'Move photo later',
+      name: 'movePhotoLater',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Photo {number}`
+  String propertyImageNumber(int number) {
+    return Intl.message(
+      'Photo $number',
+      name: 'propertyImageNumber',
+      desc: '',
+      args: [number],
+    );
+  }
+
+  /// `No property photos have been added yet.`
+  String get noPropertyImages {
+    return Intl.message(
+      'No property photos have been added yet.',
+      name: 'noPropertyImages',
       desc: '',
       args: [],
     );
@@ -4193,31 +4628,21 @@ class S {
     );
   }
 
-  /// `Image IDs in desired order`
-  String get propertyImageOrderLabel {
-    return Intl.message(
-      'Image IDs in desired order',
-      name: 'propertyImageOrderLabel',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `Separate image UUIDs with a new line or comma. The first is order 0.`
-  String get propertyImageOrderHint {
-    return Intl.message(
-      'Separate image UUIDs with a new line or comma. The first is order 0.',
-      name: 'propertyImageOrderHint',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `Enter unique, valid image UUIDs in the desired order.`
+  /// `Could not update the photo order. Refresh the list and try again.`
   String get invalidImageOrder {
     return Intl.message(
-      'Enter unique, valid image UUIDs in the desired order.',
+      'Could not update the photo order. Refresh the list and try again.',
       name: 'invalidImageOrder',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `One or more images do not belong to this property. Refresh the image list and try again.`
+  String get propertyImageNotFound {
+    return Intl.message(
+      'One or more images do not belong to this property. Refresh the image list and try again.',
+      name: 'propertyImageNotFound',
       desc: '',
       args: [],
     );
@@ -4233,10 +4658,10 @@ class S {
     );
   }
 
-  /// `Apply the image order shown above?`
+  /// `Save the new order of these photos?`
   String get reorderPropertyImagesConfirmation {
     return Intl.message(
-      'Apply the image order shown above?',
+      'Save the new order of these photos?',
       name: 'reorderPropertyImagesConfirmation',
       desc: '',
       args: [],

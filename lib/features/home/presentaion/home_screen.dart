@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:egypto/core/di/dependency_injection.dart';
 import 'package:egypto/core/networking/api_constants.dart';
 import 'package:egypto/core/theming/app_colors.dart';
@@ -8,6 +10,8 @@ import 'package:egypto/features/home/presentation/cubit/home_properties_cubit.da
 import 'package:egypto/features/home/widgets/property_filter_sheet.dart';
 import 'package:egypto/features/home/widgets/search_text_field.dart';
 import 'package:egypto/features/bookings/presentation/screens/property_details_screen.dart';
+import 'package:egypto/features/location/data/cubit/loction_cubit.dart';
+import 'package:egypto/features/location/data/models/location_place.dart';
 import 'package:egypto/features/my_account/data/models/user_profile_model.dart';
 import 'package:egypto/generated/l10n.dart';
 import 'package:flutter/material.dart';
@@ -27,23 +31,107 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   final TextEditingController _searchController = TextEditingController();
   late final HomePropertiesCubit _propertiesCubit;
+  late final LocationCubit _locationCubit;
+  String? _locationLanguageCode;
   String _searchQuery = '';
   final Set<String> _favoriteIds = {};
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _propertiesCubit = getIt<HomePropertiesCubit>()..load();
+    _locationCubit = getIt<LocationCubit>();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final languageCode = Localizations.localeOf(context).languageCode;
+    if (_locationLanguageCode == languageCode) return;
+    final forceRefresh = _locationLanguageCode != null;
+    _locationLanguageCode = languageCode;
+    unawaited(
+      _locationCubit.loadLocation(
+        languageCode: languageCode,
+        forceRefresh: forceRefresh,
+      ),
+    );
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    final failure = _locationCubit.state.failure;
+    if (failure != LocationFailure.permissionDeniedForever &&
+        failure != LocationFailure.servicesDisabled) {
+      return;
+    }
+    unawaited(
+      _locationCubit.loadLocation(
+        languageCode: _locationLanguageCode ?? 'en',
+        forceRefresh: true,
+      ),
+    );
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _searchController.dispose();
     _propertiesCubit.close();
+    _locationCubit.close();
     super.dispose();
+  }
+
+  Future<void> _onLocationTap() async {
+    final currentState = _locationCubit.state;
+    if (currentState.status == LocationStatus.loading) return;
+    final strings = S.of(context);
+    if (currentState.failure == LocationFailure.permissionDeniedForever) {
+      await _locationCubit.openAppSettings();
+      if (mounted) {
+        _showLocationMessage(strings.homeLocationPermissionPermanentlyDenied);
+      }
+      return;
+    }
+    if (currentState.failure == LocationFailure.servicesDisabled) {
+      await _locationCubit.openLocationSettings();
+      if (mounted) _showLocationMessage(strings.homeLocationServicesDisabled);
+      return;
+    }
+
+    await _locationCubit.loadLocation(
+      languageCode: _locationLanguageCode ?? 'en',
+      forceRefresh: true,
+    );
+    if (!mounted) return;
+    final failure = _locationCubit.state.failure;
+    if (failure != null) {
+      _showLocationMessage(_locationFailureMessage(S.of(context), failure));
+    }
+  }
+
+  String _locationFailureMessage(
+    S strings,
+    LocationFailure failure,
+  ) => switch (failure) {
+    LocationFailure.permissionDenied => strings.homeLocationPermissionDenied,
+    LocationFailure.permissionDeniedForever =>
+      strings.homeLocationPermissionPermanentlyDenied,
+    LocationFailure.servicesDisabled => strings.homeLocationServicesDisabled,
+    LocationFailure.unavailable ||
+    LocationFailure.reverseGeocodingFailed ||
+    LocationFailure.cacheUnavailable => strings.homeLocationLookupFailed,
+  };
+
+  void _showLocationMessage(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
+    );
   }
 
   List<SearchProperty> _visibleProperties(Iterable<SearchProperty> items) {
@@ -99,7 +187,10 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     return MultiBlocProvider(
-      providers: [BlocProvider.value(value: _propertiesCubit)],
+      providers: [
+        BlocProvider.value(value: _propertiesCubit),
+        BlocProvider.value(value: _locationCubit),
+      ],
       child: BlocBuilder<HomePropertiesCubit, HomePropertiesState>(
         builder: (context, state) {
           final theme = Theme.of(context);
@@ -112,8 +203,20 @@ class _HomeScreenState extends State<HomeScreen> {
                   children: [
                     Padding(
                       padding: EdgeInsets.fromLTRB(20.w, 18.h, 20.w, 0),
-                      child: _LocationHeader(
-                        onMapTap: () => _showComingSoon(S.of(context).map),
+                      child: BlocBuilder<LocationCubit, LocationState>(
+                        builder: (context, locationState) {
+                          final strings = S.of(context);
+                          final locationName =
+                              locationState.place?.name ??
+                              (locationState.status == LocationStatus.loading
+                                  ? strings.homeLocationDetecting
+                                  : strings.homeLocationUnavailable);
+                          return _LocationHeader(
+                            locationName: locationName,
+                            onLocationTap: _onLocationTap,
+                            onMapTap: () => _showComingSoon(S.of(context).map),
+                          );
+                        },
                       ),
                     ),
                     Padding(
@@ -299,8 +402,14 @@ class _HomeScreenState extends State<HomeScreen> {
 }
 
 class _LocationHeader extends StatelessWidget {
-  const _LocationHeader({required this.onMapTap});
+  const _LocationHeader({
+    required this.locationName,
+    required this.onLocationTap,
+    required this.onMapTap,
+  });
 
+  final String locationName;
+  final VoidCallback onLocationTap;
   final VoidCallback onMapTap;
 
   @override
@@ -321,30 +430,42 @@ class _LocationHeader extends StatelessWidget {
                 ),
               ),
               SizedBox(height: 4.h),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.location_on_rounded,
-                    color: AppColors.darkGlow,
-                    size: 21.sp,
+              Semantics(
+                button: true,
+                label: locationName,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: onLocationTap,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.location_on_rounded,
+                        color: AppColors.darkGlow,
+                        size: 21.sp,
+                      ),
+                      SizedBox(width: 5.w),
+                      Flexible(
+                        child: Text(
+                          locationName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: theme.colorScheme.onSurface,
+                            fontSize: 17.sp,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      SizedBox(width: 3.w),
+                      Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        color: theme.colorScheme.onSurfaceVariant,
+                        size: 20.sp,
+                      ),
+                    ],
                   ),
-                  SizedBox(width: 5.w),
-                  Text(
-                    S.of(context).homeLocation,
-                    style: TextStyle(
-                      color: theme.colorScheme.onSurface,
-                      fontSize: 17.sp,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  SizedBox(width: 3.w),
-                  Icon(
-                    Icons.keyboard_arrow_down_rounded,
-                    color: theme.colorScheme.onSurfaceVariant,
-                    size: 20.sp,
-                  ),
-                ],
+                ),
               ),
             ],
           ),
@@ -589,9 +710,5 @@ class _PropertyDetails extends StatelessWidget {
 }
 
 String? _resolveHomeImage(String? path) {
-  final value = path?.trim();
-  if (value == null || value.isEmpty) return null;
-  final uri = Uri.tryParse(value);
-  if (uri != null && uri.hasScheme) return value;
-  return Uri.parse(ApiConstants.baseUrl).resolve(value).toString();
+  return ApiConstants.resolveMediaUrl(path);
 }

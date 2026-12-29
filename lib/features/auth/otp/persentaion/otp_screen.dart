@@ -32,6 +32,7 @@ class OTPEnterScreen extends StatefulWidget {
 class _OTPEnterScreenState extends State<OTPEnterScreen> {
   final TextEditingController _otpController = TextEditingController();
   int _countdownRestartKey = 0;
+  bool _isOtpExpired = false;
 
   @override
   void initState() {
@@ -66,7 +67,10 @@ class _OTPEnterScreenState extends State<OTPEnterScreen> {
               Navigator.of(context).pop(true);
             } else if (state is OtpResent) {
               _otpController.clear();
-              setState(() => _countdownRestartKey++);
+              setState(() {
+                _countdownRestartKey++;
+                _isOtpExpired = false;
+              });
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   backgroundColor: AppColors.green,
@@ -82,6 +86,7 @@ class _OTPEnterScreenState extends State<OTPEnterScreen> {
           builder: (context, state) {
             final isVerifying = state is OtpVerifying;
             final isResending = state is OtpResending;
+            final strings = S.of(context);
             return SingleChildScrollView(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -97,7 +102,19 @@ class _OTPEnterScreenState extends State<OTPEnterScreen> {
                     key: ValueKey(_countdownRestartKey),
                     isResending: isResending,
                     onResend: context.read<OtpCubit>().resend,
+                    onExpired: () => setState(() => _isOtpExpired = true),
                   ),
+                  if (_isOtpExpired) ...[
+                    SizedBox(height: 8.h),
+                    Text(
+                      strings.otpVerificationTimerExpired,
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.cairo(
+                        color: Theme.of(context).colorScheme.error,
+                        fontSize: 13.sp,
+                      ),
+                    ),
+                  ],
                   SizedBox(height: 30.h),
                   isVerifying
                       ? SizedBox(
@@ -110,22 +127,25 @@ class _OTPEnterScreenState extends State<OTPEnterScreen> {
                           ),
                         )
                       : LoginOrRegisterButton(
-                          buttonText: S.of(context).verify,
-                          onPressed: () {
-                            if (!RegExp(r'^[0-9]{6}$')
-                                .hasMatch(_otpController.text)) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  backgroundColor: AppColors.red,
-                                  content: Text(S.of(context).otpCodeRequired),
-                                ),
-                              );
-                              return;
-                            }
-                            context.read<OtpCubit>().submitOtp(
-                              _otpController.text,
-                            );
-                          },
+                          buttonText: strings.verify,
+                          onPressed: _isOtpExpired
+                              ? null
+                              : () {
+                                  if (_isOtpExpired) return;
+                                  if (!RegExp(r'^[0-9]{6}$')
+                                      .hasMatch(_otpController.text)) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        backgroundColor: AppColors.red,
+                                        content: Text(strings.otpCodeRequired),
+                                      ),
+                                    );
+                                    return;
+                                  }
+                                  context.read<OtpCubit>().submitOtp(
+                                    _otpController.text,
+                                  );
+                                },
                         ),
                 ],
               ),
@@ -152,7 +172,7 @@ class OtpCountdown extends StatefulWidget {
     required this.isResending,
     required this.onResend,
     this.onExpired,
-    this.duration = const Duration(seconds: 60),
+    this.duration = const Duration(minutes: 5),
   });
 
   final bool isResending;

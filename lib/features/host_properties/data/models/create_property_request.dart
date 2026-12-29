@@ -142,3 +142,27 @@ class Amenity {
     name: json['name']?.toString() ?? '',
   );
 }
+
+class PropertyImageMetadata {
+  const PropertyImageMetadata({
+    required this.id,
+    required this.url,
+    required this.displayOrder,
+    required this.isCover,
+  });
+
+  final String id;
+  final String url;
+  final int displayOrder;
+  final bool isCover;
+
+  factory PropertyImageMetadata.fromJson(Map<String, dynamic> json) =>
+      PropertyImageMetadata(
+        id: json['id']?.toString() ?? '',
+        url: json['url']?.toString() ?? '',
+        displayOrder: json['displayOrder'] is num
+            ? (json['displayOrder'] as num).toInt()
+            : -1,
+        isCover: json['isCover'] is bool ? json['isCover'] as bool : false,
+      );
+}

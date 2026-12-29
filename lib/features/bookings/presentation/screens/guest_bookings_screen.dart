@@ -7,6 +7,7 @@ import 'package:egypto/features/bookings/presentation/booking_error_localizer.da
 import 'package:egypto/features/bookings/presentation/cubit/guest_booking_cubit.dart';
 import 'package:egypto/features/bookings/presentation/payment_status_label.dart';
 import 'package:egypto/features/bookings/presentation/screens/payment_receipt_screen.dart';
+import 'package:egypto/features/bookings/presentation/widgets/booking_cover_image.dart';
 import 'package:egypto/features/my_account/data/models/user_profile_model.dart';
 import 'package:egypto/generated/l10n.dart';
 import 'package:flutter/material.dart';
@@ -144,6 +145,14 @@ class _GuestBookingCard extends StatelessWidget {
             children: [
               Row(
                 children: [
+                  if (booking.coverImageUrl != null) ...[
+                    BookingCoverImage(
+                      path: booking.coverImageUrl,
+                      width: 72.w,
+                      height: 66.h,
+                    ),
+                    SizedBox(width: 10.w),
+                  ],
                   Expanded(
                     child: Text(
                       booking.propertyTitle.isEmpty
@@ -275,14 +284,28 @@ class _BookingDetailContent extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  booking.propertyTitle.isEmpty
-                      ? strings.propertyDetailsTitle
-                      : booking.propertyTitle,
-                  style: TextStyle(
-                    fontSize: 19.sp,
-                    fontWeight: FontWeight.w700,
-                  ),
+                Row(
+                  children: [
+                    if (booking.coverImageUrl?.trim().isNotEmpty == true) ...[
+                      BookingCoverImage(
+                        path: booking.coverImageUrl,
+                        width: 72.w,
+                        height: 66.h,
+                      ),
+                      SizedBox(width: 10.w),
+                    ],
+                    Expanded(
+                      child: Text(
+                        booking.propertyTitle.isEmpty
+                            ? strings.propertyDetailsTitle
+                            : booking.propertyTitle,
+                        style: TextStyle(
+                          fontSize: 19.sp,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
                 if (booking.propertyAddress?.isNotEmpty == true) ...[
                   SizedBox(height: 5.h),
@@ -406,10 +429,7 @@ class _BookingDetailContent extends StatelessWidget {
             textAlign: TextAlign.center,
           )
         else if (isPaymentWindowExpired(booking))
-          Text(
-            S.of(context).paymentExpired,
-            textAlign: TextAlign.center,
-          )
+          Text(S.of(context).paymentExpired, textAlign: TextAlign.center)
         else if (booking.status?.trim().toLowerCase() == 'awaitingpayment' &&
             !isPaymentReceiptUploadEligible(booking))
           Text(

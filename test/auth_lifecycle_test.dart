@@ -62,8 +62,7 @@ void main() {
         expect(initialSnapshot.accessToken, 'old-access');
         expect(initialSnapshot.refreshToken, 'old-refresh');
         await write;
-        final rotatedSnapshot =
-            await tokenStorage.readCredentialSnapshot();
+        final rotatedSnapshot = await tokenStorage.readCredentialSnapshot();
         expect(rotatedSnapshot.accessToken, 'new-access');
         expect(rotatedSnapshot.refreshToken, 'new-refresh');
       },
@@ -89,8 +88,7 @@ void main() {
         expect(initialSnapshot.accessToken, 'old-access');
         expect(initialSnapshot.refreshToken, 'old-refresh');
         await clear;
-        final clearedSnapshot =
-            await tokenStorage.readCredentialSnapshot();
+        final clearedSnapshot = await tokenStorage.readCredentialSnapshot();
         expect(clearedSnapshot.accessToken, isNull);
         expect(clearedSnapshot.refreshToken, isNull);
       },
@@ -605,7 +603,7 @@ void main() {
     });
 
     test(
-      'clears credentials for an unexpected refresh response type',
+      'surfaces a malformed non-object refresh response and clears credentials',
       () async {
         final storage = _MemorySecureStorage();
         final tokenStorage = TokenStorage(storage);
@@ -625,7 +623,7 @@ void main() {
 
         await expectLater(
           refreshService.refreshToken(),
-          throwsA(isA<DioException>()),
+          throwsA(isA<FormatException>()),
         );
         expect(await tokenStorage.getAccessToken(), isNull);
         expect(await tokenStorage.getRefreshToken(), isNull);

@@ -178,10 +178,12 @@ class HostPropertyManagementCubit extends Cubit<HostPropertyManagementState> {
   );
 
   Future<bool> reorderImages(ReorderPropertyImagesRequest request) =>
-      _runOperation(
-        HostPropertyOperation.reorderImages,
-        () => _repository.reorderPropertyImages(propertyId, request),
-      );
+      _isCompleteImageOrder(request)
+      ? _runOperation(
+          HostPropertyOperation.reorderImages,
+          () => _repository.reorderPropertyImages(propertyId, request),
+        )
+      : _rejectInvalidImageOrder();
 
   Future<bool> uploadImages(List<String> paths) async {
     if (paths.isEmpty) return false;
@@ -314,6 +316,44 @@ class HostPropertyManagementCubit extends Cubit<HostPropertyManagementState> {
     } on Object catch (error) {
       if (!isClosed) emit(state.copyWith(loadError: error));
     }
+  }
+
+  Future<bool> _rejectInvalidImageOrder() async {
+    if (!isClosed) {
+      emit(
+        state.copyWith(
+          operationError: const FormatException(
+            'Image order must include every property image exactly once.',
+          ),
+        ),
+      );
+    }
+    return false;
+  }
+
+  bool _isCompleteImageOrder(ReorderPropertyImagesRequest request) {
+    final rawImages = state.property?['images'];
+    if (rawImages is! List || rawImages.isEmpty) return false;
+    final currentIds = rawImages
+        .whereType<Map>()
+        .map((image) => image['id']?.toString() ?? '')
+        .toList(growable: false);
+    final requested = request.imageOrders;
+    if (currentIds.length != rawImages.length ||
+        currentIds.any((id) => id.isEmpty) ||
+        currentIds.toSet().length != currentIds.length ||
+        requested.length != currentIds.length) {
+      return false;
+    }
+    final requestedIds = requested.map((order) => order.imageId).toSet();
+    final displayOrders = requested.map((order) => order.displayOrder).toSet();
+    return requestedIds.length == currentIds.length &&
+        requestedIds.containsAll(currentIds) &&
+        displayOrders.length == requested.length &&
+        List<int>.generate(
+          requested.length,
+          (index) => index,
+        ).every(displayOrders.contains);
   }
 
   Set<String>? _amenityIds(Map<String, dynamic> property) {

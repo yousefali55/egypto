@@ -40,6 +40,19 @@ class DioFactory {
     return dio;
   }
 
+  static Dio createNominatimDio() {
+    final contactUrl = Uri.parse(ApiConstants.baseUrl).origin;
+    return Dio(
+      BaseOptions(
+        baseUrl: 'https://nominatim.openstreetmap.org/',
+        connectTimeout: const Duration(seconds: 10),
+        receiveTimeout: const Duration(seconds: 10),
+        sendTimeout: const Duration(seconds: 10),
+        headers: {'User-Agent': 'Egypto Flutter app (+$contactUrl)'},
+      ),
+    );
+  }
+
   static Dio _createBaseDio() {
     final baseUrl = ApiConstants.baseUrl;
     if (kDebugMode) {

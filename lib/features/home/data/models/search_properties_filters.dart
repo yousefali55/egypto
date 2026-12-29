@@ -1,5 +1,3 @@
-import 'package:intl/intl.dart';
-
 class SearchPropertiesFilters {
   const SearchPropertiesFilters({
     this.city,
@@ -36,8 +34,8 @@ class SearchPropertiesFilters {
       if (!checkOut!.isAfter(checkIn!)) {
         throw ArgumentError('Check-out must be after check-in.');
       }
-      parameters['checkIn'] = DateFormat('yyyy-MM-dd').format(checkIn!);
-      parameters['checkOut'] = DateFormat('yyyy-MM-dd').format(checkOut!);
+      parameters['checkIn'] = _apiDateOnly(checkIn!);
+      parameters['checkOut'] = _apiDateOnly(checkOut!);
     }
 
     return parameters;
@@ -54,3 +52,8 @@ class SearchPropertiesFilters {
   @override
   int get hashCode => Object.hash(city, guests, checkIn, checkOut);
 }
+
+String _apiDateOnly(DateTime value) =>
+    '${value.year.toString().padLeft(4, '0')}-'
+    '${value.month.toString().padLeft(2, '0')}-'
+    '${value.day.toString().padLeft(2, '0')}';

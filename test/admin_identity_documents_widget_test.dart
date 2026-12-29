@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:egypto/core/networking/api_constants.dart';
+import 'package:egypto/core/networking/api_error_handler.dart';
 import 'package:egypto/features/admin/data/models/admin_identity_details.dart';
 import 'package:egypto/features/admin/presentation/widgets/admin_document_image.dart';
 import 'package:egypto/generated/l10n.dart';
@@ -134,6 +135,31 @@ void main() {
     await tester.pumpAndSettle();
     expect(attempts, 2);
     expect(find.byType(Image), findsOneWidget);
+  });
+
+  testWidgets('shows the parsed Retry-After duration for a 429', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _app(const AdminIdentityDocuments(selfieViewUrl: '/uploads/selfie.jpg'), (
+        _,
+      ) async {
+        throw const AppException(
+          errorType: AppErrorType.rateLimited,
+          code: AppErrorCode.rateLimited,
+          message: 'Too many requests.',
+          retryAfterSeconds: 37,
+        );
+      }),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(
+        'Too many requests. Please wait 37 seconds before trying again.',
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('missing documents show a localized fallback instead of images', (

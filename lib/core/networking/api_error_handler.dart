@@ -1,4 +1,6 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
+import 'package:intl/intl.dart' as intl;
 
 enum AppErrorType {
   network,
@@ -8,6 +10,7 @@ enum AppErrorType {
   notFound,
   conflict,
   validation,
+  rateLimited,
   profileUnavailable,
   invalidUpload,
   server,
@@ -32,12 +35,15 @@ enum AppErrorCode {
   forbidden,
   notFound,
   duplicateRequest,
+  rateLimited,
   network,
   timeout,
   server,
   profileUnavailable,
   hostActivation,
   invalidUpload,
+  accountDeletionBlocked,
+  accountDeletionCleanupFailed,
   unknown,
 }
 
@@ -47,12 +53,25 @@ class AppException implements Exception {
     required this.message,
     this.code = AppErrorCode.unknown,
     this.fieldErrors = const {},
+    this.diagnostics,
+    this.retryAfterSeconds,
   });
 
   final AppErrorType errorType;
   final String message;
   final AppErrorCode code;
   final Map<String, String> fieldErrors;
+  final ApiDiagnosticInfo? diagnostics;
+  final int? retryAfterSeconds;
+
+  AppException withDiagnostics(ApiDiagnosticInfo value) => AppException(
+    errorType: errorType,
+    message: message,
+    code: code,
+    fieldErrors: fieldErrors,
+    diagnostics: value,
+    retryAfterSeconds: retryAfterSeconds,
+  );
 
   @override
   String toString() {
@@ -60,52 +79,85 @@ class AppException implements Exception {
   }
 }
 
+class ApiDiagnosticInfo {
+  const ApiDiagnosticInfo({
+    required this.statusCode,
+    required this.route,
+    required this.dioExceptionType,
+    this.backendCode,
+    this.backendTitle,
+    this.traceId,
+  });
+
+  final int? statusCode;
+  final String route;
+  final DioExceptionType dioExceptionType;
+  final String? backendCode;
+  final String? backendTitle;
+  final String? traceId;
+
+  String toSafeLogString() {
+    final fields = <String>[
+      if (statusCode != null) 'HTTP $statusCode',
+      'route=$route',
+      'dio=${dioExceptionType.name}',
+      if (backendCode != null) 'code=$backendCode',
+      if (backendTitle != null) 'title="$backendTitle"',
+      if (traceId != null) 'traceId=$traceId',
+    ];
+    return fields.join(' ');
+  }
+}
+
 class ApiErrorHandler {
   const ApiErrorHandler._();
 
-  static AppException handle(DioException exception) {
-    switch (exception.type) {
-      case DioExceptionType.connectionTimeout:
-      case DioExceptionType.sendTimeout:
-      case DioExceptionType.receiveTimeout:
-      case DioExceptionType.transformTimeout:
-        return const AppException(
-          errorType: AppErrorType.timeout,
-          message: 'Connection timeout. Please try again.',
-          code: AppErrorCode.timeout,
-        );
-
-      case DioExceptionType.connectionError:
-        return const AppException(
-          errorType: AppErrorType.network,
-          message: 'Could not connect to the server.',
-          code: AppErrorCode.network,
-        );
-
-      case DioExceptionType.badResponse:
-        return _handleBadResponse(exception);
-
-      case DioExceptionType.cancel:
-        return const AppException(
-          errorType: AppErrorType.unknown,
-          message: 'Request was cancelled.',
-        );
-
-      case DioExceptionType.badCertificate:
-        return const AppException(
-          errorType: AppErrorType.network,
-          message: 'Secure connection could not be established.',
-        );
-
-      case DioExceptionType.unknown:
-        return const AppException(
-          errorType: AppErrorType.unknown,
-          message: 'Something went wrong. Please try again.',
-        );
+  static AppException handle(
+    DioException exception, {
+    DateTime Function()? clock,
+  }) {
+    final mapped = switch (exception.type) {
+      DioExceptionType.connectionTimeout ||
+      DioExceptionType.sendTimeout ||
+      DioExceptionType.receiveTimeout ||
+      DioExceptionType.transformTimeout => const AppException(
+        errorType: AppErrorType.timeout,
+        message: 'Connection timeout. Please try again.',
+        code: AppErrorCode.timeout,
+      ),
+      DioExceptionType.connectionError => const AppException(
+        errorType: AppErrorType.network,
+        message: 'Could not connect to the server.',
+        code: AppErrorCode.network,
+      ),
+      DioExceptionType.badResponse => _handleBadResponse(
+        exception,
+        clock: clock,
+      ),
+      DioExceptionType.cancel => const AppException(
+        errorType: AppErrorType.unknown,
+        message: 'Request was cancelled.',
+      ),
+      DioExceptionType.badCertificate => const AppException(
+        errorType: AppErrorType.network,
+        message: 'Secure connection could not be established.',
+      ),
+      DioExceptionType.unknown => const AppException(
+        errorType: AppErrorType.unknown,
+        message: 'Something went wrong. Please try again.',
+      ),
+    };
+    final diagnostics = _createDiagnostics(exception);
+    if (kDebugMode) {
+      debugPrint('[API error] ${diagnostics.toSafeLogString()}');
     }
+    return mapped.withDiagnostics(diagnostics);
   }
 
-  static AppException _handleBadResponse(DioException exception) {
+  static AppException _handleBadResponse(
+    DioException exception, {
+    DateTime Function()? clock,
+  }) {
     final statusCode = exception.response?.statusCode;
     final extracted = _extractResponse(exception.response?.data);
     final debugMessage = extracted.message;
@@ -126,7 +178,6 @@ class ApiErrorHandler {
         errorType: AppErrorType.server,
         message: 'Server error. Please try again later.',
         code: AppErrorCode.server,
-        fieldErrors: fields,
       );
     }
 
@@ -188,6 +239,22 @@ class ApiErrorHandler {
           fieldErrors: fields,
         );
 
+      case 413:
+        return AppException(
+          errorType: AppErrorType.invalidUpload,
+          message: 'The upload request is too large.',
+          code: AppErrorCode.invalidUpload,
+          fieldErrors: fields,
+        );
+
+      case 429:
+        return AppException(
+          errorType: AppErrorType.rateLimited,
+          message: 'Too many requests. Please wait before trying again.',
+          code: AppErrorCode.rateLimited,
+          retryAfterSeconds: _retryAfterSeconds(exception, clock: clock),
+        );
+
       case 422:
         final mapped = _mappedErrorCode(
           combinedText,
@@ -222,6 +289,98 @@ class ApiErrorHandler {
           fieldErrors: fields,
         );
     }
+  }
+
+  static int? _retryAfterSeconds(
+    DioException exception, {
+    DateTime Function()? clock,
+  }) {
+    final value = exception.response?.headers.value('retry-after')?.trim();
+    if (value == null || value.isEmpty) return null;
+    final seconds = int.tryParse(value);
+    if (seconds != null) return seconds >= 0 ? seconds : null;
+
+    try {
+      final retryAt = intl.DateFormat(
+        "EEE, dd MMM yyyy HH:mm:ss 'GMT'",
+        'en_US',
+      ).parseStrict(value, true);
+      final currentTime = (clock?.call() ?? DateTime.now()).toUtc();
+      final remaining = retryAt.toUtc().difference(currentTime);
+      if (remaining.isNegative) return 0;
+      return (remaining.inMilliseconds + 999) ~/ 1000;
+    } on FormatException {
+      return null;
+    }
+  }
+
+  static ApiDiagnosticInfo _createDiagnostics(DioException exception) {
+    final extracted = _extractResponse(exception.response?.data);
+    final responseHeaders = exception.response?.headers;
+    final traceId =
+        _safeTraceId(extracted.traceId) ??
+        _safeTraceId(responseHeaders?.value('x-request-id')) ??
+        _safeTraceId(responseHeaders?.value('request-id')) ??
+        _safeTraceId(responseHeaders?.value('trace-id'));
+    return ApiDiagnosticInfo(
+      statusCode: exception.response?.statusCode,
+      route: _safeRoute(exception.requestOptions.path),
+      dioExceptionType: exception.type,
+      backendCode: _safeCode(extracted.code),
+      backendTitle: _safeTitle(extracted.title),
+      traceId: traceId,
+    );
+  }
+
+  static String _safeRoute(String path) {
+    final pathWithoutQuery = path.split('?').first.split('#').first;
+    final uri = Uri.tryParse(pathWithoutQuery);
+    final segments = uri?.pathSegments ?? pathWithoutQuery.split('/');
+    final safeSegments = segments.where((segment) => segment.isNotEmpty).map((
+      segment,
+    ) {
+      final isSensitiveIdentifier =
+          segment.contains('@') ||
+          segment.length > 64 ||
+          RegExp(r'^\d+$').hasMatch(segment) ||
+          RegExp(r'^[0-9a-fA-F-]{16,}$').hasMatch(segment);
+      return isSensitiveIdentifier ? ':id' : segment;
+    });
+    return '/${safeSegments.join('/')}';
+  }
+
+  static String? _safeCode(String? value) {
+    if (value == null) return null;
+    final candidate = value.trim();
+    return RegExp(r'^[A-Za-z][A-Za-z0-9_.-]{0,63}$').hasMatch(candidate)
+        ? candidate
+        : null;
+  }
+
+  static String? _safeTitle(String? value) {
+    if (value == null) return null;
+    final candidate = value.trim();
+    if (_safeCode(candidate) != null) return candidate;
+    const standardTitles = {
+      'Bad Request',
+      'Unauthorized',
+      'Forbidden',
+      'Not Found',
+      'Conflict',
+      'Payload Too Large',
+      'Unprocessable Entity',
+      'Internal Server Error',
+      'Service Unavailable',
+    };
+    return standardTitles.contains(candidate) ? candidate : null;
+  }
+
+  static String? _safeTraceId(String? value) {
+    if (value == null) return null;
+    final candidate = value.trim();
+    return RegExp(r'^[A-Za-z0-9._-]{8,128}$').hasMatch(candidate)
+        ? candidate
+        : null;
   }
 
   static AppErrorCode _mappedErrorCode(
@@ -269,6 +428,14 @@ class ApiErrorHandler {
     if (message == null && map['errors'] is Map) {
       message = 'Validation failed.';
     }
+    String? traceId;
+    for (final key in ['traceId', 'requestId', 'request_id']) {
+      final value = map[key];
+      if (value is String && value.trim().isNotEmpty) {
+        traceId = value.trim();
+        break;
+      }
+    }
 
     final fields = <String, String>{};
     final errorContainer = map['errors'];
@@ -313,6 +480,7 @@ class ApiErrorHandler {
       message: message,
       code: code,
       title: title,
+      traceId: traceId,
       fieldErrors: fields,
     );
   }
@@ -402,11 +570,13 @@ class _ExtractedResponse {
     this.message,
     this.code,
     this.title,
+    this.traceId,
     this.fieldErrors = const {},
   });
 
   final String? message;
   final String? code;
   final String? title;
+  final String? traceId;
   final Map<String, String> fieldErrors;
 }

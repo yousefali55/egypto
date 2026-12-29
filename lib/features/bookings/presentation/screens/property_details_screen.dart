@@ -561,12 +561,11 @@ class _PropertyDetailsViewState extends State<_PropertyDetailsView>
   }
 
   Future<void> _openIdentityVerification() async {
-    final status = _profile?.identityVerificationStatus;
     final submitted = await Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(
         builder: (_) => BlocProvider(
           create: (_) => getIt<IdentityVerificationCubit>(),
-          child: IdentityVerificationScreen(currentStatus: status),
+          child: const IdentityVerificationScreen(),
         ),
       ),
     );
@@ -753,24 +752,43 @@ class _PropertyImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final source = property.coverImageUrl ?? fallback.coverImageUrl;
-    final url = ApiConstants.resolveUploadUrl(source);
+    final imageUrls = property.images
+        .map((image) => image.url)
+        .map(ApiConstants.resolveMediaUrl)
+        .whereType<String>()
+        .toList(growable: false);
+    final fallbackUrl = ApiConstants.resolveMediaUrl(
+      property.coverImageUrl ?? fallback.coverImageUrl,
+    );
+    final urls = imageUrls.isNotEmpty
+        ? imageUrls
+        : fallbackUrl == null
+        ? const <String>[]
+        : [fallbackUrl];
     return ClipRRect(
       borderRadius: BorderRadius.circular(20.r),
       child: SizedBox(
         height: 230.h,
-        child: url == null
+        child: urls.isEmpty
             ? ColoredBox(
                 color: Theme.of(context).colorScheme.surfaceContainerHighest,
                 child: Icon(Icons.apartment_rounded, size: 54.sp),
               )
-            : Image.network(
-                url,
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => ColoredBox(
-                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                  child: Icon(Icons.apartment_rounded, size: 54.sp),
-                ),
+            : PageView(
+                children: urls
+                    .map(
+                      (url) => Image.network(
+                        url,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => ColoredBox(
+                          color: Theme.of(context)
+                              .colorScheme
+                              .surfaceContainerHighest,
+                          child: Icon(Icons.apartment_rounded, size: 54.sp),
+                        ),
+                      ),
+                    )
+                    .toList(growable: false),
               ),
       ),
     );

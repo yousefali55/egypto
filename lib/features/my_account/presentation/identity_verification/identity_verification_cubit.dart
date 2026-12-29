@@ -3,7 +3,9 @@ import 'dart:io';
 import 'package:bloc/bloc.dart';
 import 'package:dio/dio.dart';
 import 'package:egypto/core/networking/api_error_handler.dart';
+import 'package:egypto/features/my_account/data/identity_image_validator.dart';
 import 'package:egypto/features/my_account/data/models/identity_verification_request.dart';
+import 'package:egypto/features/my_account/data/models/identity_verification_status_response.dart';
 import 'package:egypto/features/my_account/data/repository/my_account_repo.dart';
 import 'package:egypto/features/my_account/presentation/identity_verification/identity_image_picker.dart';
 import 'package:flutter/services.dart';
@@ -13,19 +15,29 @@ enum IdentityVerificationStage { editing, submitting, submitted }
 
 enum IdentityVerificationError {
   imageUnavailable,
+  imageEmpty,
+  unsupportedImage,
+  imageTooLarge,
+  uploadTooLarge,
   permissionDenied,
   network,
   unauthorized,
   validation,
   server,
+  statusUnavailable,
   unknown,
 }
+
+enum IdentityStatusLoadState { loading, loaded, empty, failed }
 
 class IdentityVerificationState {
   const IdentityVerificationState({
     this.currentStep = 0,
     this.images = const {},
     this.stage = IdentityVerificationStage.editing,
+    this.statusLoadState = IdentityStatusLoadState.loading,
+    this.identityStatus,
+    this.isResubmission = false,
     this.progress = 0,
     this.confirmed = false,
     this.error,
@@ -35,35 +47,54 @@ class IdentityVerificationState {
   final int currentStep;
   final Map<IdentityImageSlot, XFile> images;
   final IdentityVerificationStage stage;
+  final IdentityStatusLoadState statusLoadState;
+  final IdentityVerificationStatus? identityStatus;
+  final bool isResubmission;
   final double progress;
   final bool confirmed;
   final IdentityVerificationError? error;
   final int? errorStep;
 
   bool get isReview => currentStep == 3;
+  bool get canEdit =>
+      statusLoadState == IdentityStatusLoadState.loaded &&
+      (identityStatus == IdentityVerificationStatus.notSubmitted ||
+          (identityStatus == IdentityVerificationStatus.rejected &&
+              isResubmission)) &&
+      stage == IdentityVerificationStage.editing;
   bool get canContinue =>
+      canEdit &&
       currentStep < 3 &&
       images.containsKey(IdentityImageSlot.values[currentStep]);
   bool get canSubmit =>
+      canEdit &&
       isReview &&
       IdentityImageSlot.values.every(images.containsKey) &&
-      stage == IdentityVerificationStage.editing &&
       confirmed;
 
   IdentityVerificationState copyWith({
     int? currentStep,
     Map<IdentityImageSlot, XFile>? images,
     IdentityVerificationStage? stage,
+    IdentityStatusLoadState? statusLoadState,
+    IdentityVerificationStatus? identityStatus,
+    bool? isResubmission,
     double? progress,
     bool? confirmed,
     IdentityVerificationError? error,
     int? errorStep,
     bool clearError = false,
+    bool clearIdentityStatus = false,
   }) {
     return IdentityVerificationState(
       currentStep: currentStep ?? this.currentStep,
       images: images ?? this.images,
       stage: stage ?? this.stage,
+      statusLoadState: statusLoadState ?? this.statusLoadState,
+      identityStatus: clearIdentityStatus
+          ? null
+          : identityStatus ?? this.identityStatus,
+      isResubmission: isResubmission ?? this.isResubmission,
       progress: progress ?? this.progress,
       confirmed: confirmed ?? this.confirmed,
       error: clearError ? null : error ?? this.error,
@@ -78,34 +109,107 @@ class IdentityVerificationCubit extends Cubit<IdentityVerificationState> {
 
   final MyAccountRepo _repository;
   final IdentityImagePicker _imagePicker;
+  Future<void>? _activeStatusLoad;
 
-  Future<void> chooseImage(IdentityImageSlot slot, ImageSource source) async {
-    if (state.stage == IdentityVerificationStage.submitting ||
-        state.stage == IdentityVerificationStage.submitted) {
-      return;
+  Future<void> loadStatus({bool forceRefresh = false}) {
+    if (isClosed) return Future<void>.value();
+
+    final activeLoad = _activeStatusLoad;
+    if (activeLoad != null) return activeLoad;
+    if (!forceRefresh &&
+        state.statusLoadState == IdentityStatusLoadState.loaded) {
+      return Future<void>.value();
     }
+
+    final load = _loadStatus();
+    _activeStatusLoad = load;
+    return load.whenComplete(() {
+      if (identical(_activeStatusLoad, load)) _activeStatusLoad = null;
+    });
+  }
+
+  Future<void> _loadStatus() async {
+    emit(
+      state.copyWith(
+        statusLoadState: IdentityStatusLoadState.loading,
+        isResubmission: false,
+        clearError: true,
+        clearIdentityStatus: true,
+      ),
+    );
     try {
-      final image = await _imagePicker.pick(slot: slot, source: source);
-      if (image == null || isClosed) return;
-      final valid = await _validateImage(image);
-      if (!valid) {
+      final response = await _repository.getIdentityVerificationStatus();
+      if (isClosed) return;
+      if (response.isEmpty) {
+        emit(state.copyWith(statusLoadState: IdentityStatusLoadState.empty));
+        return;
+      }
+      if (response.hasUnsupportedStatus || response.status == null) {
         emit(
           state.copyWith(
-            error: IdentityVerificationError.imageUnavailable,
-            errorStep: IdentityImageSlot.values.indexOf(slot),
+            statusLoadState: IdentityStatusLoadState.failed,
+            error: IdentityVerificationError.statusUnavailable,
           ),
         );
         return;
       }
       emit(
         state.copyWith(
-          images: Map.unmodifiable({...state.images, slot: image}),
-          confirmed: false,
-          error: null,
-          errorStep: null,
+          statusLoadState: IdentityStatusLoadState.loaded,
+          identityStatus: response.status,
+          isResubmission: false,
           clearError: true,
         ),
       );
+    } on AppException catch (error) {
+      if (!isClosed) {
+        emit(
+          state.copyWith(
+            statusLoadState: IdentityStatusLoadState.failed,
+            error: _mapStatusError(error.errorType),
+          ),
+        );
+      }
+    } on Object catch (error) {
+      if (!isClosed) {
+        final mapped = error is DioException
+            ? _mapStatusError(ApiErrorHandler.handle(error).errorType)
+            : IdentityVerificationError.statusUnavailable;
+        emit(
+          state.copyWith(
+            statusLoadState: IdentityStatusLoadState.failed,
+            error: mapped,
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> chooseImage(IdentityImageSlot slot, ImageSource source) async {
+    if (!state.canEdit) {
+      return;
+    }
+    try {
+      final image = await _imagePicker.pick(slot: slot, source: source);
+      if (image == null || isClosed) return;
+      await _repository.validateIdentityImage(image.path);
+      if (isClosed) return;
+      emit(
+        state.copyWith(
+          images: Map.unmodifiable({...state.images, slot: image}),
+          confirmed: false,
+          clearError: true,
+        ),
+      );
+    } on IdentityImageValidationException catch (error) {
+      if (!isClosed) {
+        emit(
+          state.copyWith(
+            error: _mapImageFailure(error.failure),
+            errorStep: IdentityImageSlot.values.indexOf(slot),
+          ),
+        );
+      }
     } on PlatformException catch (error) {
       if (isClosed) return;
       final denied = error.code.toLowerCase().contains('denied');
@@ -138,30 +242,22 @@ class IdentityVerificationCubit extends Cubit<IdentityVerificationState> {
     }
   }
 
-  Future<bool> _validateImage(XFile image) async {
-    final file = File(image.path);
-    if (!await file.exists()) return false;
-    return await file.length() > 0;
-  }
-
   void nextStep() {
-    if (state.stage != IdentityVerificationStage.editing ||
-        !state.canContinue) {
+    if (!state.canContinue) {
       return;
     }
     emit(state.copyWith(currentStep: state.currentStep + 1, clearError: true));
   }
 
   void previousStep() {
-    if (state.stage != IdentityVerificationStage.editing ||
-        state.currentStep == 0) {
+    if (!state.canEdit || state.currentStep == 0) {
       return;
     }
     emit(state.copyWith(currentStep: state.currentStep - 1, clearError: true));
   }
 
   void goToStep(int index) {
-    if (state.stage != IdentityVerificationStage.editing ||
+    if (!state.canEdit ||
         index < 0 ||
         index > 3 ||
         (index < 3 &&
@@ -172,9 +268,26 @@ class IdentityVerificationCubit extends Cubit<IdentityVerificationState> {
   }
 
   void setConfirmed(bool value) {
-    if (state.stage == IdentityVerificationStage.editing) {
+    if (state.canEdit) {
       emit(state.copyWith(confirmed: value, clearError: true));
     }
+  }
+
+  void beginResubmission() {
+    if (state.statusLoadState != IdentityStatusLoadState.loaded ||
+        state.identityStatus != IdentityVerificationStatus.rejected ||
+        state.stage != IdentityVerificationStage.editing) {
+      return;
+    }
+    emit(
+      state.copyWith(
+        currentStep: 0,
+        images: const {},
+        confirmed: false,
+        isResubmission: true,
+        clearError: true,
+      ),
+    );
   }
 
   Future<void> submit() async {
@@ -207,6 +320,17 @@ class IdentityVerificationCubit extends Cubit<IdentityVerificationState> {
       );
       if (!isClosed) {
         emit(state.copyWith(stage: IdentityVerificationStage.submitted));
+        await loadStatus(forceRefresh: true);
+      }
+    } on IdentityImageValidationException catch (error) {
+      if (!isClosed) {
+        emit(
+          state.copyWith(
+            stage: IdentityVerificationStage.editing,
+            error: _mapImageFailure(error.failure),
+            errorStep: 3,
+          ),
+        );
       }
     } on AppException catch (error) {
       if (!isClosed) {
@@ -241,8 +365,31 @@ class IdentityVerificationCubit extends Cubit<IdentityVerificationState> {
       AppErrorType.forbidden => IdentityVerificationError.unauthorized,
       AppErrorType.validation => IdentityVerificationError.validation,
       AppErrorType.server => IdentityVerificationError.server,
-      AppErrorType.invalidUpload => IdentityVerificationError.imageUnavailable,
+      AppErrorType.invalidUpload => IdentityVerificationError.uploadTooLarge,
       _ => IdentityVerificationError.unknown,
+    };
+  }
+
+  IdentityVerificationError _mapStatusError(AppErrorType type) {
+    return switch (type) {
+      AppErrorType.unauthorized ||
+      AppErrorType.forbidden => IdentityVerificationError.unauthorized,
+      _ => IdentityVerificationError.statusUnavailable,
+    };
+  }
+
+  IdentityVerificationError _mapImageFailure(
+    IdentityImageValidationFailure failure,
+  ) {
+    return switch (failure) {
+      IdentityImageValidationFailure.unavailable =>
+        IdentityVerificationError.imageUnavailable,
+      IdentityImageValidationFailure.empty =>
+        IdentityVerificationError.imageEmpty,
+      IdentityImageValidationFailure.unsupportedFormat =>
+        IdentityVerificationError.unsupportedImage,
+      IdentityImageValidationFailure.tooLarge =>
+        IdentityVerificationError.imageTooLarge,
     };
   }
 }

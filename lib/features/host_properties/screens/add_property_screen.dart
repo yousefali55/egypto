@@ -1,13 +1,19 @@
 import 'dart:io';
 
 import 'package:egypto/core/di/dependency_injection.dart';
+import 'package:egypto/core/networking/api_error_handler.dart';
+import 'package:egypto/core/networking/api_error_localizer.dart';
 import 'package:egypto/core/theming/app_colors.dart';
 import 'package:egypto/core/widgets/egypto_loading.dart';
 import 'package:egypto/features/host_properties/data/models/create_property_request.dart';
 import 'package:egypto/features/host_properties/presentation/cubit/property_creation_cubit.dart';
+import 'package:egypto/features/host_properties/screens/property_location_map_picker.dart';
+import 'package:egypto/features/location/data/models/location_place.dart';
+import 'package:egypto/features/location/data/repository/location_repository.dart';
 import 'package:egypto/features/my_account/data/models/user_profile_model.dart';
 import 'package:egypto/generated/l10n.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:image_picker/image_picker.dart';
@@ -18,11 +24,13 @@ class AddPropertyScreen extends StatelessWidget {
     required this.profile,
     this.onSubmitted,
     this.allowAdmin = false,
+    this.mapBuilder,
   });
 
   final UserProfileModel profile;
   final VoidCallback? onSubmitted;
   final bool allowAdmin;
+  final PropertyLocationMapBuilder? mapBuilder;
 
   @override
   Widget build(BuildContext context) {
@@ -34,15 +42,16 @@ class AddPropertyScreen extends StatelessWidget {
     }
     return BlocProvider(
       create: (_) => getIt<PropertyCreationCubit>()..loadAmenities(),
-      child: _AddPropertyForm(onSubmitted: onSubmitted),
+      child: _AddPropertyForm(onSubmitted: onSubmitted, mapBuilder: mapBuilder),
     );
   }
 }
 
 class _AddPropertyForm extends StatefulWidget {
-  const _AddPropertyForm({this.onSubmitted});
+  const _AddPropertyForm({this.onSubmitted, this.mapBuilder});
 
   final VoidCallback? onSubmitted;
+  final PropertyLocationMapBuilder? mapBuilder;
 
   @override
   State<_AddPropertyForm> createState() => _AddPropertyFormState();
@@ -67,6 +76,7 @@ class _AddPropertyFormState extends State<_AddPropertyForm> {
   final _longitude = TextEditingController();
   final List<XFile> _images = [];
   bool _pickingImages = false;
+  bool _requestingCurrentLocation = false;
 
   @override
   void dispose() {
@@ -93,10 +103,17 @@ class _AddPropertyFormState extends State<_AddPropertyForm> {
       final selected = await _picker.pickMultiImage(imageQuality: 90);
       if (!mounted || selected.isEmpty) return;
       final existing = _images.map((image) => image.path).toSet();
-      setState(() {
-        _images.addAll(
-          selected.where((image) => !existing.contains(image.path)),
+      final additions = selected
+          .where((image) => !existing.contains(image.path))
+          .toList(growable: false);
+      if (_images.length + additions.length > 10) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(S.of(context).maximumPropertyImages)),
         );
+        return;
+      }
+      setState(() {
+        _images.addAll(additions);
       });
     } catch (_) {
       if (!mounted) return;
@@ -124,22 +141,129 @@ class _AddPropertyFormState extends State<_AddPropertyForm> {
     final request = CreatePropertyRequest(
       title: _title.text.trim(),
       description: _description.text.trim(),
-      beds: int.parse(_beds.text),
-      rooms: int.parse(_rooms.text),
-      guests: int.parse(_guests.text),
-      bathrooms: int.parse(_bathrooms.text),
-      nightlyPrice: double.parse(_nightlyPrice.text),
+      beds: parsePropertyIntegerInput(_beds.text)!,
+      rooms: parsePropertyIntegerInput(_rooms.text)!,
+      guests: parsePropertyIntegerInput(_guests.text)!,
+      bathrooms: parsePropertyIntegerInput(_bathrooms.text)!,
+      nightlyPrice: _parseDecimal(_nightlyPrice.text),
       location: PropertyLocationRequest(
         country: _country.text.trim(),
         governorate: _governorate.text.trim(),
         city: _city.text.trim(),
         address: _address.text.trim(),
-        latitude: double.parse(_latitude.text),
-        longitude: double.parse(_longitude.text),
+        latitude: _parseDecimal(_latitude.text),
+        longitude: _parseDecimal(_longitude.text),
       ),
       amenityIds: state.selectedAmenityIds.toList(growable: false),
     );
     await context.read<PropertyCreationCubit>().submit(request, imagePaths);
+  }
+
+  Future<void> _useCurrentLocation() async {
+    if (_requestingCurrentLocation || _isWorking(context)) return;
+    setState(() => _requestingCurrentLocation = true);
+    try {
+      final result = await getIt<LocationRepository>().getCurrentCoordinates();
+      if (!mounted) return;
+      final coordinates = result.coordinates;
+      if (coordinates == null) {
+        _showLocationFailure(result.failure ?? LocationFailure.unavailable);
+        return;
+      }
+      if (!_isValidLatitude(coordinates.latitude) ||
+          !_isValidLongitude(coordinates.longitude)) {
+        _showLocationMessage(S.of(context).invalidPropertyCoordinates);
+        return;
+      }
+      _setCoordinates(coordinates);
+      _showLocationMessage(S.of(context).currentPropertyLocationSelected);
+    } finally {
+      if (mounted) setState(() => _requestingCurrentLocation = false);
+    }
+  }
+
+  Future<void> _selectLocationOnMap() async {
+    if (_requestingCurrentLocation || _isWorking(context)) return;
+    final latitude = parsePropertyDecimalInput(_latitude.text);
+    final longitude = parsePropertyDecimalInput(_longitude.text);
+    final initialLocation =
+        latitude != null &&
+            longitude != null &&
+            _isValidLatitude(latitude) &&
+            _isValidLongitude(longitude)
+        ? LocationCoordinates(latitude: latitude, longitude: longitude)
+        : null;
+    final selectedLocation = await Navigator.of(context)
+        .push<LocationCoordinates>(
+          MaterialPageRoute(
+            builder: (_) => PropertyLocationMapPicker(
+              initialLocation: initialLocation,
+              mapBuilder: widget.mapBuilder,
+            ),
+          ),
+        );
+    if (!mounted || selectedLocation == null) return;
+    if (!_isValidLatitude(selectedLocation.latitude) ||
+        !_isValidLongitude(selectedLocation.longitude)) {
+      _showLocationMessage(S.of(context).invalidPropertyCoordinates);
+      return;
+    }
+    _setCoordinates(selectedLocation);
+    _showLocationMessage(S.of(context).propertyMapLocationSelected);
+  }
+
+  void _setCoordinates(LocationCoordinates coordinates) {
+    _latitude.text = coordinates.latitude.toString();
+    _longitude.text = coordinates.longitude.toString();
+  }
+
+  void _showLocationFailure(LocationFailure failure) {
+    final strings = S.of(context);
+    final repository = getIt<LocationRepository>();
+    String message;
+    String? actionLabel;
+    Future<bool> Function()? openSettings;
+    switch (failure) {
+      case LocationFailure.permissionDenied:
+        message = strings.homeLocationPermissionDenied;
+        break;
+      case LocationFailure.permissionDeniedForever:
+        message = strings.homeLocationPermissionPermanentlyDenied;
+        actionLabel = strings.openAppSettingsLabel;
+        openSettings = repository.openAppSettings;
+        break;
+      case LocationFailure.servicesDisabled:
+        message = strings.homeLocationServicesDisabled;
+        actionLabel = strings.openLocationSettingsLabel;
+        openSettings = repository.openLocationSettings;
+        break;
+      case LocationFailure.unavailable:
+      case LocationFailure.reverseGeocodingFailed:
+      case LocationFailure.cacheUnavailable:
+        message = strings.currentPropertyLocationUnavailable;
+        break;
+    }
+    final settingsAction = openSettings;
+    final settingsLabel = actionLabel;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        action: settingsAction == null
+            ? null
+            : SnackBarAction(
+                label: settingsLabel!,
+                onPressed: () async {
+                  await settingsAction();
+                },
+              ),
+      ),
+    );
+  }
+
+  void _showLocationMessage(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
+    );
   }
 
   @override
@@ -183,8 +307,11 @@ class _AddPropertyFormState extends State<_AddPropertyForm> {
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
+                  inputFormatters: const [
+                    _LocalizedNumericInputFormatter(decimal: true),
+                  ],
                   validator: (value) {
-                    final price = double.tryParse(value?.trim() ?? '');
+                    final price = parsePropertyDecimalInput(value);
                     if (price == null || !price.isFinite || price <= 0) {
                       return strings.invalidPositiveNumber;
                     }
@@ -213,6 +340,41 @@ class _AddPropertyFormState extends State<_AddPropertyForm> {
                   requiredField: true,
                   maxLines: 2,
                 ),
+                SizedBox(height: 4.h),
+                Padding(
+                  padding: EdgeInsets.only(bottom: 8.h),
+                  child: Text(
+                    strings.propertyLocationQuestion,
+                    style: theme.textTheme.titleMedium,
+                  ),
+                ),
+                OutlinedButton.icon(
+                  onPressed: busy || _requestingCurrentLocation
+                      ? null
+                      : _useCurrentLocation,
+                  icon: _requestingCurrentLocation
+                      ? SizedBox(
+                          width: 18.w,
+                          height: 18.w,
+                          child: const CircularProgressIndicator(
+                            strokeWidth: 2,
+                          ),
+                        )
+                      : const Icon(Icons.my_location),
+                  label: Text(
+                    _requestingCurrentLocation
+                        ? strings.currentPropertyLocationLoading
+                        : strings.useCurrentLocationForProperty,
+                  ),
+                ),
+                OutlinedButton.icon(
+                  onPressed: busy || _requestingCurrentLocation
+                      ? null
+                      : _selectLocationOnMap,
+                  icon: const Icon(Icons.map_outlined),
+                  label: Text(strings.choosePropertyLocationOnMap),
+                ),
+                SizedBox(height: 6.h),
                 _coordinateField(
                   _latitude,
                   strings.latitudeLabel,
@@ -329,7 +491,7 @@ class _AddPropertyFormState extends State<_AddPropertyForm> {
                 if (state.error != null) ...[
                   SizedBox(height: 14.h),
                   Text(
-                    _localizedFailure(strings, state),
+                    _localizedFailure(context, strings, state),
                     style: TextStyle(color: theme.colorScheme.error),
                   ),
                 ],
@@ -399,13 +561,17 @@ class _AddPropertyFormState extends State<_AddPropertyForm> {
     bool requiredField = false,
     int maxLines = 1,
     TextInputType? keyboardType,
+    List<TextInputFormatter>? inputFormatters,
     String? Function(String?)? validator,
   }) => Padding(
     padding: EdgeInsets.only(bottom: 12.h),
     child: TextFormField(
       controller: controller,
       maxLines: maxLines,
-      keyboardType: keyboardType,
+      keyboardType:
+          keyboardType ??
+          (maxLines > 1 ? TextInputType.multiline : TextInputType.text),
+      inputFormatters: inputFormatters,
       textInputAction: maxLines > 1
           ? TextInputAction.newline
           : TextInputAction.next,
@@ -429,8 +595,9 @@ class _AddPropertyFormState extends State<_AddPropertyForm> {
     controller: controller,
     label: label,
     keyboardType: TextInputType.number,
+    inputFormatters: const [_LocalizedNumericInputFormatter()],
     validator: (value) {
-      final count = int.tryParse(value?.trim() ?? '');
+      final count = parsePropertyIntegerInput(value);
       if (count == null || count < minimum) return S.of(context).invalidCount;
       return null;
     },
@@ -449,8 +616,11 @@ class _AddPropertyFormState extends State<_AddPropertyForm> {
       decimal: true,
       signed: true,
     ),
+    inputFormatters: const [
+      _LocalizedNumericInputFormatter(decimal: true, signed: true),
+    ],
     validator: (value) {
-      final coordinate = double.tryParse(value?.trim() ?? '');
+      final coordinate = parsePropertyDecimalInput(value);
       if (coordinate == null ||
           !coordinate.isFinite ||
           coordinate < minimum ||
@@ -460,6 +630,29 @@ class _AddPropertyFormState extends State<_AddPropertyForm> {
       return null;
     },
   );
+}
+
+class _LocalizedNumericInputFormatter extends TextInputFormatter {
+  const _LocalizedNumericInputFormatter({
+    this.decimal = false,
+    this.signed = false,
+  });
+
+  final bool decimal;
+  final bool signed;
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final normalized = _normalizePropertyNumericText(newValue.text);
+    final pattern = decimal
+        ? RegExp(signed ? r'^-?\d*(?:[.,]\d*)?$' : r'^\d*(?:[.,]\d*)?$')
+        : RegExp(r'^\d*$');
+    if (!pattern.hasMatch(normalized)) return oldValue;
+    return newValue.copyWith(text: normalized, composing: TextRange.empty);
+  }
 }
 
 class _ImagePreview extends StatelessWidget {
@@ -507,7 +700,11 @@ bool _isWorking(BuildContext context) {
       stage == PropertyCreationStage.submitting;
 }
 
-String _localizedFailure(S strings, PropertyCreationState state) {
+String _localizedFailure(
+  BuildContext context,
+  S strings,
+  PropertyCreationState state,
+) {
   if (state.failedAt == PropertyCreationStage.loadingAmenities) {
     return strings.amenitiesLoadError;
   }
@@ -521,9 +718,70 @@ String _localizedFailure(S strings, PropertyCreationState state) {
   if (state.error == 'Select at least four property images.') {
     return strings.minimumImagesRequired;
   }
+  if (state.failedAt == PropertyCreationStage.uploading &&
+      !state.canRetry &&
+      state.failure != null &&
+      (state.failure!.errorType == AppErrorType.network ||
+          state.failure!.errorType == AppErrorType.timeout ||
+          state.failure!.errorType == AppErrorType.server ||
+          state.failure!.errorType == AppErrorType.unknown)) {
+    return strings.propertyUploadUnconfirmed;
+  }
+  if (state.failure != null) {
+    return switch (state.failure!.errorType) {
+      AppErrorType.validation => strings.propertyRequestRejected,
+      AppErrorType.invalidUpload => strings.propertyImageRejected,
+      _ => state.failure!.localizedMessage(context),
+    };
+  }
   return strings.propertyWorkflowError;
 }
 
 String _imageSelectionSummary(S strings, int selected) =>
     '$selected/4 ${strings.imageSelectionCount} '
     '(${strings.minimumImagesRequired})';
+
+double _parseDecimal(String value) {
+  final parsed = parsePropertyDecimalInput(value);
+  if (parsed == null) throw FormatException('Invalid property decimal: $value');
+  return parsed;
+}
+
+int? parsePropertyIntegerInput(String? value) {
+  final input = value?.trim();
+  if (input == null || input.isEmpty) return null;
+  final normalized = _normalizePropertyNumericText(input);
+  if (!RegExp(r'^\d+$').hasMatch(normalized)) return null;
+  return int.tryParse(normalized);
+}
+
+double? parsePropertyDecimalInput(String? value) {
+  final rawInput = value?.trim();
+  if (rawInput == null || rawInput.isEmpty) return null;
+  final input = _normalizePropertyNumericText(rawInput);
+  final commas = ','.allMatches(input).length;
+  if (commas > 0) {
+    if (commas != 1 || input.contains('.')) return null;
+    return double.tryParse(input.replaceFirst(',', '.'));
+  }
+  return double.tryParse(input);
+}
+
+String _normalizePropertyNumericText(String input) => String.fromCharCodes(
+  input.runes.map((rune) {
+    if (rune >= 0x0660 && rune <= 0x0669) {
+      return rune - 0x0660 + 0x30;
+    }
+    if (rune >= 0x06F0 && rune <= 0x06F9) {
+      return rune - 0x06F0 + 0x30;
+    }
+    if (rune == 0x066B) return 0x2E;
+    return rune;
+  }),
+);
+
+bool _isValidLatitude(double value) =>
+    value.isFinite && value >= -90 && value <= 90;
+
+bool _isValidLongitude(double value) =>
+    value.isFinite && value >= -180 && value <= 180;

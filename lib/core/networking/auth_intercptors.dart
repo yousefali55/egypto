@@ -126,7 +126,9 @@ class AuthInterceptor extends Interceptor {
       if (!refreshed) {
         final preservedToken = await _tokenStorage.getAccessToken();
         if (preservedToken != null && preservedToken.isNotEmpty) {
-          _log('Refresh was rejected but a newer credential pair is available.');
+          _log(
+            'Refresh was rejected but a newer credential pair is available.',
+          );
           final response = await _retryRequest(request, preservedToken);
           handler.resolve(response);
         } else {
@@ -188,9 +190,12 @@ class AuthInterceptor extends Interceptor {
   bool _isPublicEndpoint(RequestOptions options) {
     if (options.uri.origin != Uri.parse(options.baseUrl).origin) return true;
 
-    final path = _normalizePath(options.path);
+    final path = _normalizePath(options.uri.path);
+    final basePath = Uri.parse(options.baseUrl).path;
+    final mediaPrefix = _normalizePath('${basePath}media');
 
-    return path.endsWith(_normalizePath(ApiConstants.login)) ||
+    return path.startsWith('$mediaPrefix/properties/') ||
+        path.endsWith(_normalizePath(ApiConstants.login)) ||
         path.endsWith(_normalizePath(ApiConstants.register)) ||
         path.endsWith(_normalizePath(ApiConstants.forgotPassword)) ||
         path.endsWith(_normalizePath(ApiConstants.resetPassword)) ||

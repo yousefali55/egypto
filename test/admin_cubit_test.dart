@@ -53,7 +53,7 @@ void main() {
       expect(repository.rejectedUserIds, [userId]);
       expect(repository.identityLoads, 1);
       expect(cubit.state.identityPage?.items.single['userId'], userId);
-      expect(cubit.state.actionError, AppErrorType.forbidden);
+      expect(cubit.state.actionError?.errorType, AppErrorType.forbidden);
     },
   );
 
@@ -86,33 +86,36 @@ void main() {
     },
   );
 
-  test('payment action success is separate from pending-list refresh failure', () async {
-    const bookingId = 'booking-payment-1';
-    final repository = _AdminRepo()
-      ..pendingPayments = [
-        {'bookingId': bookingId, 'paymentStatus': 'PendingReview'},
-      ];
-    final cubit = AdminCubit(repository);
-    addTearDown(cubit.close);
+  test(
+    'payment action success is separate from pending-list refresh failure',
+    () async {
+      const bookingId = 'booking-payment-1';
+      final repository = _AdminRepo()
+        ..pendingPayments = [
+          {'bookingId': bookingId, 'paymentStatus': 'PendingReview'},
+        ];
+      final cubit = AdminCubit(repository);
+      addTearDown(cubit.close);
 
-    await cubit.loadPendingPayments();
-    repository.failPendingPaymentRefresh = true;
-    final succeeded = await cubit.approvePayment(
-      bookingId,
-      const ConfirmReceiptRequest(
-        actualAmount: 125,
-        currency: 'EGP',
-        transactionTimestamp: '2026-11-20T12:30:00Z',
-        externalReference: 'receipt-1',
-      ),
-    );
+      await cubit.loadPendingPayments();
+      repository.failPendingPaymentRefresh = true;
+      final succeeded = await cubit.approvePayment(
+        bookingId,
+        const ConfirmReceiptRequest(
+          actualAmount: 125,
+          currency: 'EGP',
+          transactionTimestamp: '2026-11-20T12:30:00Z',
+          externalReference: 'receipt-1',
+        ),
+      );
 
-    expect(succeeded, isTrue);
-    expect(repository.approvedPaymentIds, [bookingId]);
-    expect(cubit.state.actionError, isNull);
-    expect(cubit.state.paymentsError, AppErrorType.server);
-    expect(cubit.state.processing, isFalse);
-  });
+      expect(succeeded, isTrue);
+      expect(repository.approvedPaymentIds, [bookingId]);
+      expect(cubit.state.actionError, isNull);
+      expect(cubit.state.paymentsError?.errorType, AppErrorType.server);
+      expect(cubit.state.processing, isFalse);
+    },
+  );
 
   test('Admin booking list and details load through the Admin Cubit', () async {
     final repository = _AdminRepo()
@@ -180,6 +183,30 @@ void main() {
       expect(cubit.state.financialQueue, [
         {'id': 'dispute-1'},
       ]);
+    },
+  );
+
+  test(
+    'Admin state retains Retry-After details for localized feedback',
+    () async {
+      final repository = _AdminRepo()
+        ..identityPage = _page([
+          {'userId': 'user-rate-limited', 'status': 'Pending'},
+        ])
+        ..rejectError = const AppException(
+          errorType: AppErrorType.rateLimited,
+          code: AppErrorCode.rateLimited,
+          message: 'Too many requests.',
+          retryAfterSeconds: 37,
+        );
+      final cubit = AdminCubit(repository);
+      addTearDown(cubit.close);
+
+      await cubit.loadPendingIdentity();
+      await cubit.rejectIdentity('user-rate-limited');
+
+      expect(cubit.state.actionError?.errorType, AppErrorType.rateLimited);
+      expect(cubit.state.actionError?.retryAfterSeconds, 37);
     },
   );
 

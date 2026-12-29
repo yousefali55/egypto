@@ -31,6 +31,11 @@ import 'package:egypto/features/bookings/data/repository/booking_repository.dart
 import 'package:egypto/features/bookings/presentation/cubit/guest_booking_cubit.dart';
 import 'package:egypto/features/bookings/presentation/cubit/host_bookings_cubit.dart';
 import 'package:egypto/features/onboarding/data/cubit/on_boarding_cubit.dart';
+import 'package:egypto/features/location/data/cubit/loction_cubit.dart';
+import 'package:egypto/features/location/data/data_sources/device_location_source.dart';
+import 'package:egypto/features/location/data/data_sources/location_cache.dart';
+import 'package:egypto/features/location/data/data_sources/nominatim_reverse_geocoder.dart';
+import 'package:egypto/features/location/data/repository/location_repository.dart';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get_it/get_it.dart';
@@ -139,6 +144,26 @@ void setupDependencies() {
   );
 
   getIt.registerFactory<OnBoardingCubit>(() => OnBoardingCubit());
+
+  getIt.registerLazySingleton<DeviceLocationSource>(
+    GeolocatorDeviceLocationSource.new,
+  );
+  getIt.registerLazySingleton<ReverseGeocoder>(
+    () => NominatimReverseGeocoder(DioFactory.createNominatimDio()),
+  );
+  getIt.registerLazySingleton<LocationCache>(
+    SharedPreferencesLocationCache.new,
+  );
+  getIt.registerLazySingleton<LocationRepository>(
+    () => DeviceLocationRepository(
+      deviceLocationSource: getIt<DeviceLocationSource>(),
+      reverseGeocoder: getIt<ReverseGeocoder>(),
+      cache: getIt<LocationCache>(),
+    ),
+  );
+  getIt.registerFactory<LocationCubit>(
+    () => LocationCubit(getIt<LocationRepository>()),
+  );
 
   getIt.registerLazySingleton<HostPropertiesRepo>(
     () => HostPropertiesRepo(getIt<ApiService>()),

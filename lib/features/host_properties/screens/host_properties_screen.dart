@@ -261,9 +261,5 @@ class _LoadError extends StatelessWidget {
 }
 
 String? _resolveImageUrl(String? path) {
-  final value = path?.trim();
-  if (value == null || value.isEmpty) return null;
-  final uri = Uri.tryParse(value);
-  if (uri != null && uri.hasScheme) return value;
-  return Uri.parse(ApiConstants.baseUrl).resolve(value).toString();
+  return ApiConstants.resolveMediaUrl(path);
 }

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:egypto/utils/prefs_helper.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
@@ -25,6 +26,7 @@ class TokenStorage {
 
   final FlutterSecureStorage _storage;
   Future<void> _pairMutation = Future<void>.value();
+  bool _sessionInvalidated = false;
 
   TokenStorage(this._storage);
 
@@ -35,6 +37,13 @@ class TokenStorage {
     try {
       await _storage.write(key: _accessTokenKey, value: accessToken);
       await _storage.write(key: _refreshTokenKey, value: refreshToken);
+      if (PrefsHelper.isDeletedAccountSessionBlocked()) {
+        final unblocked = await PrefsHelper.unblockDeletedAccountSession();
+        if (!unblocked) {
+          throw StateError('Could not clear the deleted-session block.');
+        }
+      }
+      _sessionInvalidated = false;
       _log('Token write succeeded (access=true, refresh=true).');
     } catch (error) {
       _log('Token write failed (${error.runtimeType}).');
@@ -51,6 +60,7 @@ class TokenStorage {
     required String accessToken,
     required String refreshToken,
   }) => _runPairMutation(() async {
+    if (_isSessionBlocked()) return false;
     final current = await _readCredentialSnapshotWithinMutation();
     if (current.accessToken != snapshot.accessToken ||
         current.refreshToken != snapshot.refreshToken) {
@@ -98,6 +108,9 @@ class TokenStorage {
       });
 
   Future<CredentialSnapshot> _readCredentialSnapshotWithinMutation() async {
+    if (_isSessionBlocked()) {
+      return const CredentialSnapshot(accessToken: null, refreshToken: null);
+    }
     final accessToken = await _storage.read(key: _accessTokenKey);
     final refreshToken = await _storage.read(key: _refreshTokenKey);
     return CredentialSnapshot(
@@ -143,12 +156,15 @@ class TokenStorage {
   Future<String?> getAccessToken() async {
     try {
       await _pairMutation;
+      if (_isSessionBlocked()) return null;
       final accessToken = await _storage.read(key: _accessTokenKey);
+      if (_isSessionBlocked()) return null;
       if (accessToken == null || accessToken.isEmpty) {
         _log('Access token read (present=false).');
         return null;
       }
       final refreshToken = await _storage.read(key: _refreshTokenKey);
+      if (_isSessionBlocked()) return null;
       if (refreshToken == null || refreshToken.isEmpty) {
         try {
           await clearTokens();
@@ -167,9 +183,12 @@ class TokenStorage {
   Future<String?> getRefreshToken() async {
     try {
       await _pairMutation;
+      if (_isSessionBlocked()) return null;
       final refreshToken = await _storage.read(key: _refreshTokenKey);
+      if (_isSessionBlocked()) return null;
       if (refreshToken == null || refreshToken.isEmpty) {
         final accessToken = await _storage.read(key: _accessTokenKey);
+        if (_isSessionBlocked()) return null;
         if (accessToken != null && accessToken.isNotEmpty) {
           try {
             await clearTokens();
@@ -209,6 +228,83 @@ class TokenStorage {
         throw firstDeleteError;
       }
     });
+  }
+
+  Future<void> invalidateSessionAndClearTokens() {
+    _sessionInvalidated = true;
+    return _runPairMutation(() async {
+      var persistentBlockWritten = false;
+      try {
+        persistentBlockWritten = await PrefsHelper.blockDeletedAccountSession();
+        if (!persistentBlockWritten) {
+          _log('Persistent deleted-session block could not be written.');
+        }
+      } catch (error) {
+        _log(
+          'Persistent deleted-session block failed '
+          '(${error.runtimeType}).',
+        );
+      }
+
+      Object? firstDeleteError;
+      var accessCredentialMayRemain = false;
+      var refreshCredentialMayRemain = false;
+
+      try {
+        await _storage.delete(key: _accessTokenKey);
+      } catch (error) {
+        firstDeleteError = error;
+        try {
+          await _storage.write(key: _accessTokenKey, value: '');
+          _log('Access credential was blanked after delete failed.');
+        } catch (fallbackError) {
+          _log(
+            'Access credential fallback failed '
+            '(${fallbackError.runtimeType}).',
+          );
+          accessCredentialMayRemain = true;
+        }
+      }
+
+      try {
+        await _storage.delete(key: _refreshTokenKey);
+      } catch (error) {
+        firstDeleteError ??= error;
+        try {
+          await _storage.write(key: _refreshTokenKey, value: '');
+          _log('Refresh credential was blanked after delete failed.');
+        } catch (fallbackError) {
+          _log(
+            'Refresh credential fallback failed '
+            '(${fallbackError.runtimeType}).',
+          );
+          refreshCredentialMayRemain = true;
+        }
+      }
+
+      persistentBlockWritten =
+          persistentBlockWritten ||
+          PrefsHelper.isDeletedAccountSessionBlocked();
+      if ((accessCredentialMayRemain || refreshCredentialMayRemain) &&
+          !persistentBlockWritten) {
+        _log('Persistent credential blocking cannot be guaranteed.');
+      }
+
+      if (firstDeleteError != null) {
+        _log('Deleted-account session cleanup was incomplete.');
+        throw firstDeleteError;
+      }
+      _log('Deleted-account session invalidated and credentials deleted.');
+    });
+  }
+
+  bool _isSessionBlocked() {
+    if (_sessionInvalidated) return true;
+    if (PrefsHelper.isDeletedAccountSessionBlocked()) {
+      _sessionInvalidated = true;
+      return true;
+    }
+    return false;
   }
 
   void _log(String message) {

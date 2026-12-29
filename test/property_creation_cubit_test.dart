@@ -83,6 +83,7 @@ void main() {
       expect(repository.submitCalls, 1);
       expect(repository.events, ['create', 'upload', 'upload', 'submit']);
       expect(repository.attemptedImagePaths, ['a', 'b', 'b', 'c', 'd']);
+      expect(cubit.state.uploadedImages, hasLength(4));
       await cubit.close();
     },
   );
@@ -101,6 +102,26 @@ void main() {
 
       expect(repository.createCalls, 1);
       expect(repository.uploadCalls, 0);
+      expect(repository.submitCalls, 0);
+      await cubit.close();
+    },
+  );
+
+  test(
+    'does not retry an image upload with an unknown server outcome',
+    () async {
+      final repository = _FakeHostPropertiesRepo()..failUncertainUpload = true;
+      final cubit = PropertyCreationCubit(repository);
+
+      await cubit.submit(_request, ['a', 'b', 'c', 'd']);
+      expect(cubit.state.stage, PropertyCreationStage.failed);
+      expect(cubit.state.canRetry, isFalse);
+
+      await cubit.retry();
+
+      expect(repository.createCalls, 1);
+      expect(repository.uploadCalls, 1);
+      expect(repository.attemptedImagePaths, ['a', 'b']);
       expect(repository.submitCalls, 0);
       await cubit.close();
     },
@@ -158,6 +179,7 @@ class _FakeHostPropertiesRepo extends HostPropertiesRepo {
   int uploadCalls = 0;
   int submitCalls = 0;
   bool failFirstUpload = false;
+  bool failUncertainUpload = false;
   bool failCreate = false;
   bool failFirstStatusRead = false;
   int statusCalls = 0;
@@ -197,6 +219,7 @@ class _FakeHostPropertiesRepo extends HostPropertiesRepo {
     List<String> paths, {
     Set<String> alreadyUploadedPaths = const {},
     void Function(String)? onImageUploaded,
+    void Function(PropertyImageMetadata)? onImageMetadataReceived,
     ProgressCallback? onSendProgress,
   }) async {
     expect(propertyId, _propertyId);
@@ -206,14 +229,32 @@ class _FakeHostPropertiesRepo extends HostPropertiesRepo {
       (path) => !alreadyUploadedPaths.contains(path),
     )) {
       attemptedImagePaths.add(path);
+      if (failUncertainUpload && path == 'b') {
+        failUncertainUpload = false;
+        throw const AppException(
+          errorType: AppErrorType.network,
+          message: 'upload outcome is unknown',
+          code: AppErrorCode.network,
+        );
+      }
       if (failFirstUpload && path == 'b') {
         failFirstUpload = false;
         throw const AppException(
-          errorType: AppErrorType.network,
+          errorType: AppErrorType.invalidUpload,
           message: 'upload failed',
+          code: AppErrorCode.invalidUpload,
         );
       }
       onImageUploaded?.call(path);
+      final order = attemptedImagePaths.length - 1;
+      onImageMetadataReceived?.call(
+        PropertyImageMetadata(
+          id: 'image-$path',
+          url: '/api/v1/media/properties/$_propertyId/$path',
+          displayOrder: order,
+          isCover: order == 0,
+        ),
+      );
     }
   }
 

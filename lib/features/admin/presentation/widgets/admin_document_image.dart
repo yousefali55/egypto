@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:egypto/core/networking/api_constants.dart';
 import 'package:egypto/core/networking/api_error_handler.dart';
+import 'package:egypto/core/networking/api_error_localizer.dart';
 import 'package:egypto/core/widgets/egypto_loading.dart';
 import 'package:egypto/features/admin/data/models/admin_identity_details.dart';
 import 'package:egypto/generated/l10n.dart';
@@ -89,6 +90,7 @@ class _AdminDocumentImageState extends State<AdminDocumentImage> {
                   if (snapshot.hasError || !snapshot.hasData) {
                     return _DocumentMessage(
                       message: _documentImageErrorMessage(
+                        context,
                         strings,
                         snapshot.error,
                       ),
@@ -243,8 +245,15 @@ class AdminPaymentReceiptDocument extends StatelessWidget {
   }
 }
 
-String _documentImageErrorMessage(S strings, Object? error) {
+String _documentImageErrorMessage(
+  BuildContext context,
+  S strings,
+  Object? error,
+) {
   if (error is! AppException) return strings.adminImageLoadError;
+  if (error.errorType == AppErrorType.rateLimited) {
+    return error.localizedMessage(context);
+  }
   return switch (error.errorType) {
     AppErrorType.unauthorized => strings.adminSessionExpired,
     AppErrorType.forbidden => strings.adminUnauthorized,
@@ -253,6 +262,7 @@ String _documentImageErrorMessage(S strings, Object? error) {
     AppErrorType.validation ||
     AppErrorType.invalidUpload => strings.adminInvalidImageUrl,
     AppErrorType.conflict => strings.adminConflictError,
+    AppErrorType.rateLimited => localizedRateLimitMessage(context),
     AppErrorType.server => strings.adminServerError,
     AppErrorType.profileUnavailable ||
     AppErrorType.unknown => strings.adminImageLoadError,

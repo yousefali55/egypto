@@ -1,7 +1,8 @@
 import 'dart:convert';
-import 'dart:ui' as ui;
 
 import 'package:egypto/core/di/dependency_injection.dart';
+import 'package:egypto/core/networking/api_constants.dart';
+import 'package:egypto/core/networking/api_error_handler.dart';
 import 'package:egypto/core/widgets/egypto_loading.dart';
 import 'package:egypto/features/host_properties/data/models/create_property_request.dart';
 import 'package:egypto/features/host_properties/presentation/cubit/host_property_management_cubit.dart';
@@ -46,7 +47,18 @@ class _HostPropertyManagementViewState
     listener: (context, state) {
       final strings = S.of(context);
       if (state.operationError != null) {
-        _showMessage(context, strings.propertyWorkflowError, isError: true);
+        final error = state.operationError;
+        final message = switch (error) {
+          FormatException() => strings.invalidImageOrder,
+          AppException(:final diagnostics)
+              when diagnostics?.statusCode == 400 =>
+            strings.invalidImageOrder,
+          AppException(:final diagnostics)
+              when diagnostics?.statusCode == 404 =>
+            strings.propertyImageNotFound,
+          _ => strings.propertyWorkflowError,
+        };
+        _showMessage(context, message, isError: true);
         return;
       }
       final operation = state.lastOperation;
@@ -377,27 +389,18 @@ class _PropertyImagesManager extends StatefulWidget {
 }
 
 class _PropertyImagesManagerState extends State<_PropertyImagesManager> {
-  final _imageId = TextEditingController();
-  final _imageOrder = TextEditingController();
   final _picker = ImagePicker();
   bool _isPicking = false;
 
-  @override
-  void dispose() {
-    _imageId.dispose();
-    _imageOrder.dispose();
-    super.dispose();
-  }
-
   Future<void> _confirmImageAction({
+    required String imageId,
     required String title,
     required String message,
     required Future<bool> Function(String id) action,
   }) async {
     final strings = S.of(context);
-    final imageId = _imageId.text.trim();
     if (!_isUuid(imageId)) {
-      _showMessage(context, strings.invalidImageId, isError: true);
+      _showMessage(context, strings.propertyWorkflowError, isError: true);
       return;
     }
     final confirmed = await showDialog<bool>(
@@ -446,16 +449,33 @@ class _PropertyImagesManagerState extends State<_PropertyImagesManager> {
     }
   }
 
-  Future<void> _reorder() async {
+  Future<void> _moveImage(
+    List<Map<String, dynamic>> images,
+    int oldIndex,
+    int destinationIndex,
+  ) => _saveImageOrder(images, oldIndex, destinationIndex);
+
+  Future<void> _saveImageOrder(
+    List<Map<String, dynamic>> images,
+    int oldIndex,
+    int destinationIndex,
+  ) async {
+    final cubit = context.read<HostPropertyManagementCubit>();
+    if (cubit.state.isSaving ||
+        oldIndex == destinationIndex ||
+        destinationIndex < 0 ||
+        destinationIndex >= images.length) {
+      return;
+    }
     final strings = S.of(context);
-    final ids = _imageOrder.text
-        .split(RegExp(r'[\s,;]+'))
-        .map((id) => id.trim())
-        .where((id) => id.isNotEmpty)
+    final orderedImages = [...images];
+    final image = orderedImages.removeAt(oldIndex);
+    orderedImages.insert(destinationIndex, image);
+    final imageIds = orderedImages
+        .map((image) => image['id']?.toString() ?? '')
         .toList(growable: false);
-    if (ids.isEmpty ||
-        ids.any((id) => !_isUuid(id)) ||
-        ids.toSet().length != ids.length) {
+    if (imageIds.any((id) => !_isUuid(id)) ||
+        imageIds.toSet().length != imageIds.length) {
       _showMessage(context, strings.invalidImageOrder, isError: true);
       return;
     }
@@ -477,11 +497,14 @@ class _PropertyImagesManagerState extends State<_PropertyImagesManager> {
       ),
     );
     if (!mounted || confirmed != true) return;
-    await context.read<HostPropertyManagementCubit>().reorderImages(
+    await cubit.reorderImages(
       ReorderPropertyImagesRequest(
         imageOrders: [
-          for (var index = 0; index < ids.length; index++)
-            PropertyImageOrderRequest(imageId: ids[index], displayOrder: index),
+          for (var index = 0; index < imageIds.length; index++)
+            PropertyImageOrderRequest(
+              imageId: imageIds[index],
+              displayOrder: index,
+            ),
         ],
       ),
     );
@@ -491,6 +514,13 @@ class _PropertyImagesManagerState extends State<_PropertyImagesManager> {
   Widget build(BuildContext context) {
     final strings = S.of(context);
     final cubit = context.read<HostPropertyManagementCubit>();
+    final rawImages = widget.property['images'];
+    final images = rawImages is List
+        ? rawImages
+              .whereType<Map>()
+              .map((image) => Map<String, dynamic>.from(image))
+              .toList(growable: false)
+        : <Map<String, dynamic>>[];
     return BlocBuilder<
       HostPropertyManagementCubit,
       HostPropertyManagementState
@@ -498,77 +528,56 @@ class _PropertyImagesManagerState extends State<_PropertyImagesManager> {
       builder: (context, state) => ListView(
         padding: EdgeInsets.all(16.r),
         children: [
-          Text(strings.imageIdsUnavailableNote),
-          SizedBox(height: 8.h),
-          ExpansionTile(
-            tilePadding: EdgeInsets.zero,
-            title: Text(strings.propertyResponseDetails),
-            children: [
-              SelectableText(
-                const JsonEncoder.withIndent('  ').convert(widget.property),
-                textDirection: Directionality.of(context),
-              ),
-            ],
+          Text(strings.propertyImageManagementHint),
+          SizedBox(height: 6.h),
+          Text(
+            strings.propertyImageReorderHint,
+            style: Theme.of(context).textTheme.bodySmall,
           ),
-          TextField(
-            controller: _imageId,
-            decoration: InputDecoration(
-              labelText: strings.propertyImageIdLabel,
-              hintText: strings.imageUuidHint,
-            ),
-            textDirection: ui.TextDirection.ltr,
-          ),
-          SizedBox(height: 10.h),
-          Row(
-            children: [
-              Expanded(
-                child: FilledButton.tonal(
-                  onPressed: state.isSaving
+          SizedBox(height: 12.h),
+          if (images.isEmpty)
+            Text(strings.noPropertyImages)
+          else
+            ReorderableListView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: images.length,
+              onReorderItem: (oldIndex, newIndex) =>
+                  _saveImageOrder(images, oldIndex, newIndex),
+              itemBuilder: (context, index) {
+                final image = images[index];
+                final imageId = image['id']?.toString() ?? '';
+                final isCover = image['isCover'] == true;
+                return _PropertyImageTile(
+                  key: ValueKey('property-image-$imageId'),
+                  image: image,
+                  index: index,
+                  isCover: isCover,
+                  onMoveUp: state.isSaving || index == 0
+                      ? null
+                      : () => _moveImage(images, index, index - 1),
+                  onMoveDown: state.isSaving || index == images.length - 1
+                      ? null
+                      : () => _moveImage(images, index, index + 1),
+                  onSetCover: state.isSaving || isCover
                       ? null
                       : () => _confirmImageAction(
+                          imageId: imageId,
                           title: strings.setPropertyCoverTitle,
                           message: strings.setPropertyCoverConfirmation,
                           action: cubit.setCoverImage,
                         ),
-                  child: Text(strings.setCoverImage),
-                ),
-              ),
-              SizedBox(width: 8.w),
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: state.isSaving
+                  onDelete: state.isSaving
                       ? null
                       : () => _confirmImageAction(
+                          imageId: imageId,
                           title: strings.deletePropertyImageTitle,
                           message: strings.deletePropertyImageConfirmation,
                           action: cubit.deleteImage,
                         ),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Theme.of(context).colorScheme.error,
-                  ),
-                  child: Text(strings.deletePropertyImage),
-                ),
-              ),
-            ],
-          ),
-          SizedBox(height: 18.h),
-          TextField(
-            controller: _imageOrder,
-            minLines: 2,
-            maxLines: 4,
-            decoration: InputDecoration(
-              labelText: strings.propertyImageOrderLabel,
-              helperText: strings.propertyImageOrderHint,
-              border: const OutlineInputBorder(),
+                );
+              },
             ),
-            textDirection: ui.TextDirection.ltr,
-          ),
-          SizedBox(height: 8.h),
-          OutlinedButton.icon(
-            onPressed: state.isSaving ? null : _reorder,
-            icon: const Icon(Icons.swap_vert_rounded),
-            label: Text(strings.reorderPropertyImagesTitle),
-          ),
           SizedBox(height: 18.h),
           FilledButton.tonalIcon(
             onPressed: _isPicking || state.isSaving ? null : _pickAndUpload,
@@ -580,6 +589,118 @@ class _PropertyImagesManagerState extends State<_PropertyImagesManager> {
             LinearProgressIndicator(value: state.imageUploadProgress),
           ],
         ],
+      ),
+    );
+  }
+}
+
+class _PropertyImageTile extends StatelessWidget {
+  const _PropertyImageTile({
+    super.key,
+    required this.image,
+    required this.index,
+    required this.isCover,
+    required this.onMoveUp,
+    required this.onMoveDown,
+    required this.onSetCover,
+    required this.onDelete,
+  });
+
+  final Map<String, dynamic> image;
+  final int index;
+  final bool isCover;
+  final VoidCallback? onMoveUp;
+  final VoidCallback? onMoveDown;
+  final VoidCallback? onSetCover;
+  final VoidCallback? onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = S.of(context);
+    final url = ApiConstants.resolveMediaUrl(image['url']?.toString());
+    return Card(
+      margin: EdgeInsets.only(bottom: 10.h),
+      child: Padding(
+        padding: EdgeInsetsDirectional.fromSTEB(10.w, 10.h, 4.w, 8.h),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(8.r),
+                  child: SizedBox(
+                    width: 74.w,
+                    height: 74.w,
+                    child: url == null
+                        ? const Icon(Icons.broken_image_outlined)
+                        : Image.network(
+                            url,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) =>
+                                const Icon(Icons.broken_image_outlined),
+                          ),
+                  ),
+                ),
+                SizedBox(width: 12.w),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        strings.propertyImageNumber(index + 1),
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                      if (isCover) ...[
+                        SizedBox(height: 6.h),
+                        Chip(
+                          avatar: const Icon(Icons.photo_library_outlined),
+                          label: Text(strings.coverPhoto),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                Tooltip(
+                  message: strings.propertyImageReorderHint,
+                  child: ReorderableDragStartListener(
+                    index: index,
+                    child: const Padding(
+                      padding: EdgeInsets.all(12),
+                      child: Icon(Icons.drag_handle_rounded),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                IconButton(
+                  tooltip: strings.movePhotoEarlier,
+                  onPressed: onMoveUp,
+                  icon: const Icon(Icons.arrow_upward_rounded),
+                ),
+                IconButton(
+                  tooltip: strings.movePhotoLater,
+                  onPressed: onMoveDown,
+                  icon: const Icon(Icons.arrow_downward_rounded),
+                ),
+                if (!isCover)
+                  TextButton.icon(
+                    onPressed: onSetCover,
+                    icon: const Icon(Icons.photo_library_outlined),
+                    label: Text(strings.setCoverImage),
+                  ),
+                IconButton(
+                  tooltip: strings.deletePropertyImage,
+                  onPressed: onDelete,
+                  color: Theme.of(context).colorScheme.error,
+                  icon: const Icon(Icons.delete_outline_rounded),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -20,23 +20,28 @@ typedef String MessageIfAbsent(String messageStr, List<dynamic> args);
 class MessageLookup extends MessageLookupByLibrary {
   String get localeName => 'en';
 
-  static String m0(count) =>
+  static String m0(seconds) =>
+      "Too many requests. Please wait ${seconds} seconds before trying again.";
+
+  static String m1(count) =>
       "${Intl.plural(count, one: '1 night', other: '${count} nights')}";
 
-  static String m1(action) =>
+  static String m2(action) =>
       "Are you sure you want to ${action}? This request will be sent to the backend.";
 
-  static String m2(count) =>
+  static String m3(count) =>
       "${Intl.plural(count, one: '1 guest', other: '${count} guests')}";
 
-  static String m3(status, paymentStatus) =>
+  static String m4(status, paymentStatus) =>
       "Booking status: ${status}. Payment status: ${paymentStatus}.";
 
-  static String m4(count) =>
+  static String m5(count) =>
       "${Intl.plural(count, one: '1 receipt attempt remaining', other: '${count} receipt attempts remaining')}";
 
-  static String m5(count) =>
+  static String m6(count) =>
       "${Intl.plural(count, one: 'Up to 1 guest', other: 'Up to ${count} guests')}";
+
+  static String m7(number) => "Photo ${number}";
 
   final messages = _notInlinedMessages(_notInlinedMessages);
   static Map<String, Function> _notInlinedMessages(_) => <String, Function>{
@@ -47,6 +52,12 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "acceptBookingTitle": MessageLookupByLibrary.simpleMessage(
       "Accept booking request?",
+    ),
+    "accountDeletionBlockedByBookings": MessageLookupByLibrary.simpleMessage(
+      "You cannot delete your account while you have active or upcoming bookings as a guest or host.",
+    ),
+    "accountDeletionCleanupFailed": MessageLookupByLibrary.simpleMessage(
+      "Your account was deleted, but saved sign-in data could not be fully cleared. The current app session has been blocked.",
     ),
     "accountType": MessageLookupByLibrary.simpleMessage("Account type"),
     "accountWaiting": MessageLookupByLibrary.simpleMessage("Welcome to Egypto"),
@@ -211,6 +222,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "apiNetworkError": MessageLookupByLibrary.simpleMessage(
       "Unable to connect. Please check your internet connection and try again.",
     ),
+    "apiRateLimited": m0,
     "apiServerError": MessageLookupByLibrary.simpleMessage(
       "The service is temporarily unavailable. Please try again later.",
     ),
@@ -280,7 +292,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "bookingNetworkError": MessageLookupByLibrary.simpleMessage(
       "Could not connect. Check your connection and try again.",
     ),
-    "bookingNights": m0,
+    "bookingNights": m1,
     "bookingNightsLabel": MessageLookupByLibrary.simpleMessage("Nights"),
     "bookingNotFound": MessageLookupByLibrary.simpleMessage(
       "This booking could not be found.",
@@ -324,6 +336,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "Building number (optional)",
     ),
     "cancel": MessageLookupByLibrary.simpleMessage("Cancel"),
+    "cancelLocationSelection": MessageLookupByLibrary.simpleMessage(
+      "Cancel location selection",
+    ),
     "cannotBookOwnProperty": MessageLookupByLibrary.simpleMessage(
       "You cannot book your own property.",
     ),
@@ -354,6 +369,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "choosePropertyImages": MessageLookupByLibrary.simpleMessage(
       "Choose images",
     ),
+    "choosePropertyLocationOnMap": MessageLookupByLibrary.simpleMessage(
+      "No, I\'ll select the property location on the map",
+    ),
     "chooseTransactionTimestamp": MessageLookupByLibrary.simpleMessage(
       "Choose transaction date and time",
     ),
@@ -376,7 +394,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "confirmBookingTitle": MessageLookupByLibrary.simpleMessage(
       "Review your booking request",
     ),
-    "confirmFinancialActionMessage": m1,
+    "confirmFinancialActionMessage": m2,
     "confirmFinancialActionTitle": MessageLookupByLibrary.simpleMessage(
       "Confirm financial action",
     ),
@@ -384,19 +402,46 @@ class MessageLookup extends MessageLookupByLibrary {
       "Confirm New Password",
     ),
     "confirmPassword": MessageLookupByLibrary.simpleMessage("Confirm Password"),
+    "confirmPropertyLocation": MessageLookupByLibrary.simpleMessage(
+      "Confirm location",
+    ),
     "continueButton": MessageLookupByLibrary.simpleMessage("Continue"),
     "continueLabel": MessageLookupByLibrary.simpleMessage("Continue"),
     "copyInstapayAddress": MessageLookupByLibrary.simpleMessage(
       "Copy InstaPay address",
     ),
     "countryLabel": MessageLookupByLibrary.simpleMessage("Country"),
+    "coverPhoto": MessageLookupByLibrary.simpleMessage("Cover photo"),
     "createAccount": MessageLookupByLibrary.simpleMessage("Create account"),
     "currentPassword": MessageLookupByLibrary.simpleMessage("Current Password"),
+    "currentPropertyLocationLoading": MessageLookupByLibrary.simpleMessage(
+      "Getting your current location…",
+    ),
+    "currentPropertyLocationSelected": MessageLookupByLibrary.simpleMessage(
+      "Your current location was selected for the property.",
+    ),
+    "currentPropertyLocationUnavailable": MessageLookupByLibrary.simpleMessage(
+      "Couldn\'t determine your current location. Check location services and try again.",
+    ),
     "dashboardStatsEmpty": MessageLookupByLibrary.simpleMessage(
       "The backend returned no dashboard statistics.",
     ),
     "datesLabel": MessageLookupByLibrary.simpleMessage("Stay dates"),
     "decreaseGuests": MessageLookupByLibrary.simpleMessage("Decrease guests"),
+    "deleteAccount": MessageLookupByLibrary.simpleMessage("Delete Account"),
+    "deleteAccountConfirmationMessage": MessageLookupByLibrary.simpleMessage(
+      "Deleting your account is permanent. Your personal data will be removed and you will no longer be able to sign in.",
+    ),
+    "deleteAccountFailure": MessageLookupByLibrary.simpleMessage(
+      "Could not delete your account. Please try again.",
+    ),
+    "deleteAccountFinalConfirmationMessage":
+        MessageLookupByLibrary.simpleMessage(
+          "This action cannot be undone. Delete your account now?",
+        ),
+    "deleteAccountFinalConfirmationTitle": MessageLookupByLibrary.simpleMessage(
+      "Confirm permanent deletion",
+    ),
     "deletePropertyImage": MessageLookupByLibrary.simpleMessage("Delete image"),
     "deletePropertyImageConfirmation": MessageLookupByLibrary.simpleMessage(
       "This image will be permanently removed from the property.",
@@ -533,12 +578,30 @@ class MessageLookup extends MessageLookupByLibrary {
     "guestBookingsUnauthorized": MessageLookupByLibrary.simpleMessage(
       "Guest bookings are not available for this account.",
     ),
-    "guestCount": m2,
+    "guestCount": m3,
     "guestNameLabel": MessageLookupByLibrary.simpleMessage("Guest"),
     "guestsLabel": MessageLookupByLibrary.simpleMessage("Guests"),
     "hidePassword": MessageLookupByLibrary.simpleMessage("Hide password"),
     "home": MessageLookupByLibrary.simpleMessage("Home"),
-    "homeLocation": MessageLookupByLibrary.simpleMessage("Cairo, Egypt"),
+    "homeLocationDetecting": MessageLookupByLibrary.simpleMessage(
+      "Detecting your location…",
+    ),
+    "homeLocationLookupFailed": MessageLookupByLibrary.simpleMessage(
+      "Couldn\'t determine your location. Check your connection and try again.",
+    ),
+    "homeLocationPermissionDenied": MessageLookupByLibrary.simpleMessage(
+      "Location permission was denied. Tap to try again.",
+    ),
+    "homeLocationPermissionPermanentlyDenied":
+        MessageLookupByLibrary.simpleMessage(
+          "Allow location access in app settings to detect your area.",
+        ),
+    "homeLocationServicesDisabled": MessageLookupByLibrary.simpleMessage(
+      "Turn on location services to detect your area.",
+    ),
+    "homeLocationUnavailable": MessageLookupByLibrary.simpleMessage(
+      "Location unavailable",
+    ),
     "host": MessageLookupByLibrary.simpleMessage("Host"),
     "hostActivationFailure": MessageLookupByLibrary.simpleMessage(
       "Host activation failed. Please try again.",
@@ -559,7 +622,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "hostBookingsUnauthorized": MessageLookupByLibrary.simpleMessage(
       "Host booking requests are only available to Hosts.",
     ),
-    "hostDecisionSuccess": m3,
+    "hostDecisionSuccess": m4,
     "hostPropertiesTitle": MessageLookupByLibrary.simpleMessage(
       "My properties",
     ),
@@ -601,9 +664,18 @@ class MessageLookup extends MessageLookupByLibrary {
     "identityIdFrontInstructions": MessageLookupByLibrary.simpleMessage(
       "Capture the front of your national ID. Keep the entire card in frame and the text readable.",
     ),
+    "identityImageEmpty": MessageLookupByLibrary.simpleMessage(
+      "The selected image is empty. Please choose another image.",
+    ),
     "identityImageReady": MessageLookupByLibrary.simpleMessage("Image added"),
+    "identityImageTooLarge": MessageLookupByLibrary.simpleMessage(
+      "Each image must be 5 MB or smaller.",
+    ),
     "identityImageUnavailable": MessageLookupByLibrary.simpleMessage(
       "This image could not be opened. Please choose it again.",
+    ),
+    "identityImageUnsupported": MessageLookupByLibrary.simpleMessage(
+      "Choose an image in JPEG, PNG, or WebP format.",
     ),
     "identityNetworkError": MessageLookupByLibrary.simpleMessage(
       "Could not connect. Your selected images are saved on this screen; please try again.",
@@ -644,6 +716,15 @@ class MessageLookup extends MessageLookupByLibrary {
     "identityServerError": MessageLookupByLibrary.simpleMessage(
       "The service is temporarily unavailable. Your selected images are still here; try again later.",
     ),
+    "identityStatusEmpty": MessageLookupByLibrary.simpleMessage(
+      "The service returned no usable identity status. Please try again.",
+    ),
+    "identityStatusLoading": MessageLookupByLibrary.simpleMessage(
+      "Loading your identity verification status…",
+    ),
+    "identityStatusUnavailable": MessageLookupByLibrary.simpleMessage(
+      "Couldn\'t load your identity status. Please try again.",
+    ),
     "identitySubmissionPending": MessageLookupByLibrary.simpleMessage(
       "Your documents were sent successfully. Submission does not mean your identity has been approved.",
     ),
@@ -652,6 +733,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "identityTryAgain": MessageLookupByLibrary.simpleMessage("Try Again"),
     "identityUnknown": MessageLookupByLibrary.simpleMessage("Unknown"),
+    "identityUploadTooLarge": MessageLookupByLibrary.simpleMessage(
+      "The selected images exceed the server\'s total upload limit. Choose smaller images and try again.",
+    ),
     "identityUploading": MessageLookupByLibrary.simpleMessage("Uploading…"),
     "identityValidationError": MessageLookupByLibrary.simpleMessage(
       "The server could not accept these images. Check them and try again.",
@@ -660,14 +744,8 @@ class MessageLookup extends MessageLookupByLibrary {
       "Identity verification",
     ),
     "identityVerified": MessageLookupByLibrary.simpleMessage("Verified"),
-    "imageIdsUnavailableNote": MessageLookupByLibrary.simpleMessage(
-      "The API does not document an image list shape. Use image IDs exactly as returned in the property details.",
-    ),
     "imageSelectionCount": MessageLookupByLibrary.simpleMessage(
       "images selected",
-    ),
-    "imageUuidHint": MessageLookupByLibrary.simpleMessage(
-      "Paste the image UUID from the property details.",
     ),
     "incorrectCurrentPassword": MessageLookupByLibrary.simpleMessage(
       "The current password is incorrect.",
@@ -706,11 +784,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "invalidEmail": MessageLookupByLibrary.simpleMessage(
       "Enter a valid email address.",
     ),
-    "invalidImageId": MessageLookupByLibrary.simpleMessage(
-      "Enter a valid image UUID.",
-    ),
     "invalidImageOrder": MessageLookupByLibrary.simpleMessage(
-      "Enter unique, valid image UUIDs in the desired order.",
+      "Could not update the photo order. Refresh the list and try again.",
     ),
     "invalidLatitude": MessageLookupByLibrary.simpleMessage(
       "Latitude must be between -90 and 90.",
@@ -720,6 +795,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "invalidPositiveNumber": MessageLookupByLibrary.simpleMessage(
       "Enter a valid number greater than zero.",
+    ),
+    "invalidPropertyCoordinates": MessageLookupByLibrary.simpleMessage(
+      "The location coordinates are invalid.",
     ),
     "invalidResetCode": MessageLookupByLibrary.simpleMessage(
       "The password reset code is invalid or has expired. Please request a new code.",
@@ -759,6 +837,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "managePropertyImagesTab": MessageLookupByLibrary.simpleMessage("Images"),
     "map": MessageLookupByLibrary.simpleMessage("Map"),
+    "maximumPropertyImages": MessageLookupByLibrary.simpleMessage(
+      "A property can have no more than 10 images.",
+    ),
     "messages": MessageLookupByLibrary.simpleMessage("Messages"),
     "minimumImagesRequired": MessageLookupByLibrary.simpleMessage(
       "minimum 4 images",
@@ -767,6 +848,10 @@ class MessageLookup extends MessageLookupByLibrary {
       "Please complete all required fields.",
     ),
     "monthly": MessageLookupByLibrary.simpleMessage("Monthly"),
+    "movePhotoEarlier": MessageLookupByLibrary.simpleMessage(
+      "Move photo earlier",
+    ),
+    "movePhotoLater": MessageLookupByLibrary.simpleMessage("Move photo later"),
     "myHome": MessageLookupByLibrary.simpleMessage("My Home"),
     "newPassword": MessageLookupByLibrary.simpleMessage("New Password"),
     "next": MessageLookupByLibrary.simpleMessage("Next"),
@@ -791,6 +876,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "noPropertiesFound": MessageLookupByLibrary.simpleMessage(
       "No properties match your search",
     ),
+    "noPropertyImages": MessageLookupByLibrary.simpleMessage(
+      "No property photos have been added yet.",
+    ),
     "notAvailable": MessageLookupByLibrary.simpleMessage("Not available"),
     "onBoardingDescription": MessageLookupByLibrary.simpleMessage(
       "Discover the best housing available in your area with ease and speed",
@@ -808,6 +896,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "onBoardingTitle3": MessageLookupByLibrary.simpleMessage("Enjoy Your Stay"),
     "onboardingSaveError": MessageLookupByLibrary.simpleMessage(
       "Couldn\'t save your onboarding progress. Please try again.",
+    ),
+    "openAppSettingsLabel": MessageLookupByLibrary.simpleMessage(
+      "App settings",
+    ),
+    "openLocationSettingsLabel": MessageLookupByLibrary.simpleMessage(
+      "Location settings",
     ),
     "otpCodeRequired": MessageLookupByLibrary.simpleMessage(
       "Enter the complete six-digit code.",
@@ -835,6 +929,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "otpVerificationSuccess": MessageLookupByLibrary.simpleMessage(
       "Email verified. Please sign in to continue.",
+    ),
+    "otpVerificationTimerExpired": MessageLookupByLibrary.simpleMessage(
+      "The verification timer has ended. Request a new code to continue.",
     ),
     "password": MessageLookupByLibrary.simpleMessage("Password"),
     "passwordMismatch": MessageLookupByLibrary.simpleMessage(
@@ -883,7 +980,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "paymentPendingReview": MessageLookupByLibrary.simpleMessage(
       "Receipt under review",
     ),
-    "paymentReceiptAttemptsRemaining": m4,
+    "paymentReceiptAttemptsRemaining": m5,
     "paymentReceiptChoose": MessageLookupByLibrary.simpleMessage(
       "Choose receipt image",
     ),
@@ -1011,7 +1108,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "propertyAmenitiesNotReturned": MessageLookupByLibrary.simpleMessage(
       "Existing amenity IDs were not returned; amenities are left unchanged.",
     ),
-    "propertyCapacity": m5,
+    "propertyCapacity": m6,
     "propertyCoverUpdated": MessageLookupByLibrary.simpleMessage(
       "Cover image updated.",
     ),
@@ -1039,12 +1136,18 @@ class MessageLookup extends MessageLookupByLibrary {
     "propertyImageDeleted": MessageLookupByLibrary.simpleMessage(
       "Property image deleted.",
     ),
-    "propertyImageIdLabel": MessageLookupByLibrary.simpleMessage("Image ID"),
-    "propertyImageOrderHint": MessageLookupByLibrary.simpleMessage(
-      "Separate image UUIDs with a new line or comma. The first is order 0.",
+    "propertyImageManagementHint": MessageLookupByLibrary.simpleMessage(
+      "Choose the photo visitors will see as the property\'s main image.",
     ),
-    "propertyImageOrderLabel": MessageLookupByLibrary.simpleMessage(
-      "Image IDs in desired order",
+    "propertyImageNotFound": MessageLookupByLibrary.simpleMessage(
+      "One or more images do not belong to this property. Refresh the image list and try again.",
+    ),
+    "propertyImageNumber": m7,
+    "propertyImageRejected": MessageLookupByLibrary.simpleMessage(
+      "Use valid JPEG, PNG, or WebP images no larger than 5 MB each.",
+    ),
+    "propertyImageReorderHint": MessageLookupByLibrary.simpleMessage(
+      "Drag photos using the handle to change their order.",
     ),
     "propertyImagesLabel": MessageLookupByLibrary.simpleMessage(
       "Property images",
@@ -1056,17 +1159,38 @@ class MessageLookup extends MessageLookupByLibrary {
       "Property images uploaded.",
     ),
     "propertyLocationGiza": MessageLookupByLibrary.simpleMessage("Giza, Egypt"),
+    "propertyLocationMapLoadFailure": MessageLookupByLibrary.simpleMessage(
+      "The map couldn\'t load. Check your connection and try again.",
+    ),
+    "propertyLocationMapLoading": MessageLookupByLibrary.simpleMessage(
+      "Loading map…",
+    ),
+    "propertyLocationMapMarker": MessageLookupByLibrary.simpleMessage(
+      "Selected property location",
+    ),
+    "propertyLocationMapTapHint": MessageLookupByLibrary.simpleMessage(
+      "Tap the map to place a pin at the property. Tap another point to move it.",
+    ),
+    "propertyLocationMapTitle": MessageLookupByLibrary.simpleMessage(
+      "Select property location",
+    ),
     "propertyLocationNasrCity": MessageLookupByLibrary.simpleMessage(
       "Nasr City, Egypt",
     ),
     "propertyLocationNewCairo": MessageLookupByLibrary.simpleMessage(
       "New Cairo, Egypt",
     ),
+    "propertyLocationQuestion": MessageLookupByLibrary.simpleMessage(
+      "Is the property at your current location?",
+    ),
+    "propertyMapLocationSelected": MessageLookupByLibrary.simpleMessage(
+      "The property location was selected.",
+    ),
     "propertyModernApartment": MessageLookupByLibrary.simpleMessage(
       "Modern apartment with a stunning view",
     ),
-    "propertyResponseDetails": MessageLookupByLibrary.simpleMessage(
-      "Raw property details",
+    "propertyRequestRejected": MessageLookupByLibrary.simpleMessage(
+      "The server rejected the property details. Check the entered values and try again.",
     ),
     "propertyStatusMissing": MessageLookupByLibrary.simpleMessage(
       "The server did not return the resulting status.",
@@ -1082,6 +1206,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "propertyUpdated": MessageLookupByLibrary.simpleMessage(
       "Property details updated.",
+    ),
+    "propertyUploadUnconfirmed": MessageLookupByLibrary.simpleMessage(
+      "The upload result could not be confirmed. The images were not sent again to avoid duplicates; check the property before retrying.",
     ),
     "propertyUploading": MessageLookupByLibrary.simpleMessage(
       "Uploading images…",
@@ -1120,7 +1247,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "removePropertyImage": MessageLookupByLibrary.simpleMessage("Remove image"),
     "reorderPropertyImagesConfirmation": MessageLookupByLibrary.simpleMessage(
-      "Apply the image order shown above?",
+      "Save the new order of these photos?",
     ),
     "reorderPropertyImagesTitle": MessageLookupByLibrary.simpleMessage(
       "Save image order",
@@ -1202,6 +1329,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "uploadPropertyImages": MessageLookupByLibrary.simpleMessage(
       "Upload images",
+    ),
+    "useCurrentLocationForProperty": MessageLookupByLibrary.simpleMessage(
+      "Yes, use my current location",
     ),
     "verify": MessageLookupByLibrary.simpleMessage("Verify"),
   };

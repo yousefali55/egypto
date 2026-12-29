@@ -76,13 +76,21 @@ Property creation, editing, host listing, submission, and image management requi
 
 `Location` below has `country`, `governorate`, `city`, `district`, `street`, `buildingNumber`, `address`, `latitude`, and `longitude`. Nullable address fields may be `null`.
 
+Every image field in these responses - `coverImageUrl` on the property list, the search list and the booking responses, and `url` on each entry of `images` - is a relative path such as `/api/v1/media/properties/{propertyId}/{file}.png`. Resolve it against the API base URL you already use for these calls, for example `Uri.parse(apiBase).resolve(coverImageUrl)`, and hand the result to your image loader. It is not a storage key: do not prepend `/media` yourself. A property with no cover image returns `null`.
+
+`images` comes back ordered by `displayOrder` ascending, with the image id as the tie-break, so render the list in the order it arrives and do not re-sort it.
+
+`PUT /properties/{propertyId}/images/{imageId}/cover` makes that image the cover and moves it to `displayOrder` 0, shifting the images that were ahead of it down one, so the cover is always the first image in the list. An image id that does not belong to the property is a `404`, on set-cover and on reorder alike.
+
+`PUT /properties/{propertyId}/images/{imageId}/cover` makes that image the cover and moves it to `displayOrder` 0, shifting the images that were ahead of it down one, so the cover is always the first image in the list. An image id that does not belong to the property is a `404`.
+
 | Method and path | Request | Success response |
 |---|---|---|
 | `POST /properties` | `{ title, description, beds, rooms, guests, bathrooms, nightlyPrice, location, amenityIds: [] }` | `201` `{ id, status, createdAt }` |
 | `PUT /properties/{id}` | Same fields as create | `200` `{ id, status, updatedAt }` |
 | `GET /properties/host?pageNumber=1&pageSize=20` | — | `200` paginated `{ items: [{ id, title, status, nightlyPrice, city, coverImageUrl, createdAt }], pageNumber, pageSize, totalPages, totalCount, hasPreviousPage, hasNextPage }` |
 | `POST /properties/{id}/submit` | — | `200` `{ id, status, submittedAt }` |
-| `POST /properties/{propertyId}/images` | Multipart, repeat `Files` for each JPEG/PNG/WebP image; max 5 MB each, max 10 images per property | `201` array of `{ id, storageKey, displayOrder, isCover }` |
+| `POST /properties/{propertyId}/images` | Multipart, repeat `Files` for each JPEG/PNG/WebP image; max 5 MB each, max 10 images per property | `201` array of `{ id, url, displayOrder, isCover }`, where `url` is the same relative media path the read endpoints return |
 | `PUT /properties/{propertyId}/images/reorder` | `{ "imageOrders": [{ "imageId": "<guid>", "displayOrder": 0 }] }` | `200` boolean |
 | `PUT /properties/{propertyId}/images/{imageId}/cover` | — | `200` boolean |
 | `DELETE /properties/{propertyId}/images/{imageId}` | — | `200` boolean |
@@ -104,7 +112,18 @@ Admin property review requires an Admin token:
 | `GET /search/properties?city=Cairo&checkIn=2026-12-10&checkOut=2026-12-12&guests=2&pageNumber=1&pageSize=20` | Query values are optional; dates use `YYYY-MM-DD` | `200` paginated `{ items: [{ id, title, nightlyPrice, city, guests, beds, coverImageUrl }], pageNumber, pageSize, totalPages, totalCount, hasPreviousPage, hasNextPage }` |
 | `GET /properties/{id}` | — | `200` public property details: `{ id, title, description, host, beds, rooms, guests, bathrooms, nightlyPrice, location, amenities, images }` |
 | `GET /properties/{propertyId}/availability?month=12&year=2026` | Month 1–12 and year | `200` `{ propertyId, month, year, unavailableDates }` |
-| `GET /media/{storageKey}` | Use a public property image storage key | `200` image/file content |
+| `GET /media/{storageKey}` | Anonymous. This is the target of the image paths above; the key is the path after `/api/v1/media/`, slashes included | `200` image/file content |
+
+## Guest bookings
+
+| Method and path | Request | Success response |
+|---|---|---|
+| `GET /bookings` | Query params: `pageNumber` (default `1`), `pageSize` (default `20`, max `50`), `status` (optional case-insensitive booking status name: `awaitingPayment`, `pendingPaymentReview`, `pending`, `confirmed`, `completed`, `rejected`, `expired`), `from`/`to` (optional `YYYY-MM-DD`; inclusive window on the booking check-in date) | `200` paginated `{ items: [{ id, propertyId, propertyTitle, coverImageUrl, checkInDate, checkOutDate, status, financialSnapshot, createdAt }], pageNumber, pageSize, totalPages, totalCount, hasPreviousPage, hasNextPage, counts }` |
+
+- `counts` is `{ all, awaitingPayment, pendingPaymentReview, pending, confirmed, completed, rejected, expired }`; all eight keys are always present (`0` when a status has no bookings in the window). Counts respect the `from`/`to` window but ignore the `status` filter, so badges match the paged list.
+- An invalid `status` value returns `400 ValidationFailed` with the message `Status is invalid.`; `from` later than `to` returns `400 ValidationFailed`.
+- `pageSize` above `50` returns `400` rather than being clamped; keep it at or below `50`.
+- The endpoint requires an authenticated guest account; anonymous callers receive `401`.
 
 ## Common errors
 
@@ -144,4 +163,3 @@ Verified against the local Development API and PostgreSQL on 2026-12-02:
 | Guest register → API restart → OTP verify → login | PASS | `201`, `200`, `200` |
 | Refresh rotation; previous refresh token rejected | PASS | `200`, `401` |
 | Logout; refresh token rejected afterward | PASS | `200`, `401` |
-

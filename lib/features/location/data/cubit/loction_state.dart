@@ -1,18 +1,29 @@
 part of 'loction_cubit.dart';
 
-@immutable
-sealed class LoctionState {}
+enum LocationStatus { initial, loading, loaded, failed }
 
-final class LoctionInitial extends LoctionState {}
+class LocationState {
+  const LocationState({
+    this.status = LocationStatus.initial,
+    this.place,
+    this.failure,
+  });
 
-final class LoctionLoading extends LoctionState {}
+  final LocationStatus status;
+  final LocationPlace? place;
+  final LocationFailure? failure;
 
-final class LoctionSuccess extends LoctionState {
-  final Position? position;
-
-  new({required this.position});
-}
-
-final class LoctionFailure extends LoctionState {
-  String errorMessage = 'Unkown place';
+  LocationState copyWith({
+    LocationStatus? status,
+    LocationPlace? place,
+    LocationFailure? failure,
+    bool clearPlace = false,
+    bool clearFailure = false,
+  }) {
+    return LocationState(
+      status: status ?? this.status,
+      place: clearPlace ? null : place ?? this.place,
+      failure: clearFailure ? null : failure ?? this.failure,
+    );
+  }
 }
