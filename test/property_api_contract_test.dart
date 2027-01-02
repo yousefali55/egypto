@@ -613,7 +613,7 @@ void main() {
         'transactionTimestamp': '2026-11-20T12:30:00Z',
         'externalReference': 'receipt-123',
       });
-      expect(requests[11].data, {'reason': 'Receipt details are unreadable.'});
+      expect(requests[11].data, {'Reason': 'Receipt details are unreadable.'});
     },
   );
 
@@ -686,6 +686,14 @@ void main() {
       requests.map((request) => request.headers['Authorization']),
       everyElement('Bearer admin-access-token'),
     );
+    final rejectionRequest = requests.last;
+    expect(rejectionRequest.method, 'POST');
+    expect(rejectionRequest.path, 'admin/payments/$bookingId/reject');
+    expect(rejectionRequest.data, {'Reason': 'Invalid receipt.'});
+    expect(
+      rejectionRequest.headers['content-type'],
+      contains('application/json'),
+    );
     expect(
       requests
           .where((request) => request.method == 'POST')
@@ -697,7 +705,7 @@ void main() {
           'transactionTimestamp': '2026-11-20T12:30:00Z',
           'externalReference': 'receipt-123',
         },
-        {'reason': 'Invalid receipt.'},
+        {'Reason': 'Invalid receipt.'},
       ],
     );
   });
@@ -814,10 +822,7 @@ void main() {
       await cubit.loadPendingPayments();
       expect(cubit.state.payments, hasLength(1));
       expect(
-        await cubit.rejectPayment(
-          bookingId,
-          const RejectReceiptRequest(reason: 'Duplicate receipt.'),
-        ),
+        await cubit.rejectPayment(bookingId, 'Duplicate receipt.'),
         isTrue,
       );
       expect(cubit.state.payments, isEmpty);

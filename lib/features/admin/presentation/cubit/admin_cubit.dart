@@ -8,6 +8,7 @@ import 'package:egypto/features/admin/data/models/admin_booking.dart';
 import 'package:egypto/features/admin/data/models/admin_pending_page.dart';
 import 'package:egypto/features/admin/data/models/admin_api_requests.dart';
 import 'package:egypto/features/admin/data/repository/admin_repo.dart';
+import 'package:egypto/features/bookings/data/models/property_details.dart';
 
 class AdminState {
   const AdminState({
@@ -44,6 +45,7 @@ class AdminState {
     this.bookingDetail,
     this.bookingDetailLoading = false,
     this.bookingDetailError,
+    this.paymentPropertyDetails,
   });
 
   final AdminPendingPage? identityPage;
@@ -79,6 +81,7 @@ class AdminState {
   final AdminBookingDetails? bookingDetail;
   final bool bookingDetailLoading;
   final AppException? bookingDetailError;
+  final PropertyDetails? paymentPropertyDetails;
 
   AdminState copyWith({
     AdminPendingPage? identityPage,
@@ -131,6 +134,8 @@ class AdminState {
     bool? bookingDetailLoading,
     AppException? bookingDetailError,
     bool clearBookingDetailError = false,
+    PropertyDetails? paymentPropertyDetails,
+    bool clearPaymentPropertyDetails = false,
   }) => AdminState(
     identityPage: identityPage ?? this.identityPage,
     propertiesPage: propertiesPage ?? this.propertiesPage,
@@ -193,6 +198,9 @@ class AdminState {
     bookingDetailError: clearBookingDetailError
         ? null
         : bookingDetailError ?? this.bookingDetailError,
+    paymentPropertyDetails: clearPaymentPropertyDetails
+        ? null
+        : paymentPropertyDetails ?? this.paymentPropertyDetails,
   );
 }
 
@@ -260,17 +268,37 @@ class AdminCubit extends Cubit<AdminState> {
     }
   }
 
-  Future<void> loadAdminBookingDetails(String bookingId) async {
+  Future<void> loadAdminBookingDetails(
+    String bookingId, {
+    bool includeProperty = false,
+  }) async {
     emit(
       state.copyWith(
         bookingDetailLoading: true,
         clearBookingDetail: true,
         clearBookingDetailError: true,
+        clearPaymentPropertyDetails: true,
       ),
     );
     try {
       final detail = await _repository.getAdminBookingDetails(bookingId);
-      emit(state.copyWith(bookingDetail: detail, bookingDetailLoading: false));
+      PropertyDetails? propertyDetails;
+      if (includeProperty && detail.propertyId.isNotEmpty) {
+        try {
+          propertyDetails = PropertyDetails.fromJson(
+            await _repository.getPropertyDetails(detail.propertyId),
+          );
+        } on Object {
+          propertyDetails = null;
+        }
+      }
+      emit(
+        state.copyWith(
+          bookingDetail: detail,
+          paymentPropertyDetails: propertyDetails,
+          bookingDetailLoading: false,
+        ),
+      );
     } on Object catch (error) {
       emit(
         state.copyWith(
@@ -422,18 +450,14 @@ class AdminCubit extends Cubit<AdminState> {
     ),
   );
 
-  Future<bool> rejectPayment(String bookingId, RejectReceiptRequest request) =>
-      _review(
-        action: () => _repository.rejectPayment(bookingId, request),
-        refresh: loadPendingPayments,
-        onConfirmed: () => _removePayment(bookingId),
-        onRefreshError: (error) => emit(
-          state.copyWith(
-            processing: false,
-            paymentsError: _asAppException(error),
-          ),
-        ),
-      );
+  Future<bool> rejectPayment(String bookingId, String reason) => _review(
+    action: () => _repository.rejectPayment(bookingId, reason),
+    refresh: loadPendingPayments,
+    onConfirmed: () => _removePayment(bookingId),
+    onRefreshError: (error) => emit(
+      state.copyWith(processing: false, paymentsError: _asAppException(error)),
+    ),
+  );
 
   Future<bool> acceptManualReviewPayment(
     String bookingId,

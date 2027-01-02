@@ -46,16 +46,13 @@ class BookingRepository {
           checkOutDate: dateOnly(checkOutDate),
         ),
       );
-      if (created.bookingId.isEmpty ||
-          created.status.trim().toLowerCase() != 'awaitingpayment') {
+      if (created.bookingId.trim().isEmpty ||
+          created.propertyId != propertyId) {
         throw const FormatException(
-          'Booking creation response must include an ID and AwaitingPayment status.',
+          'Booking creation response did not match the requested property.',
         );
       }
-      final booking = await getBookingDetails(created.bookingId);
-      return booking.withFallbackPaymentWindowExpiry(
-        created.paymentWindowExpiresAt,
-      );
+      return created.toBookingDetails();
     } on DioException catch (error) {
       throw _bookingFailure(error);
     }

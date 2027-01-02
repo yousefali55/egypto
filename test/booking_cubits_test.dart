@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:egypto/core/networking/api_error_handler.dart';
 import 'package:egypto/core/networking/api_service.dart';
 import 'package:egypto/features/bookings/data/models/booking_models.dart';
 import 'package:egypto/features/bookings/data/models/payment_receipt_file.dart';
@@ -392,91 +393,126 @@ void main() {
     await cubit.close();
   });
 
-  test('receipt retries require AwaitingPayment and an unexpired window', () {
-    final now = DateTime(2026, 12, 1, 12);
-    final eligible = BookingDetails(
-      id: 'booking-1',
-      propertyId: 'property-1',
-      propertyTitle: 'Apartment',
+  test(
+    'receipt retries allow repeated submissions and backend-owned expiry',
+    () {
+      final now = DateTime(2026, 12, 1, 12);
+      final eligible = BookingDetails(
+        id: 'booking-1',
+        propertyId: 'property-1',
+        propertyTitle: 'Apartment',
+        status: 'AwaitingPayment',
+        receiptAttempts: 1,
+        expiresAt: now.add(const Duration(minutes: 1)),
+        resubmissionAllowed: true,
+      );
+      expect(isPaymentReceiptUploadEligible(eligible, now: now), isTrue);
+      expect(
+        isPaymentReceiptUploadEligible(
+          BookingDetails(
+            id: 'booking-1',
+            propertyId: 'property-1',
+            propertyTitle: 'Apartment',
+            status: 'AwaitingPayment',
+            paymentReceiptSubmitted: false,
+            paymentReceiptStatus: 'PendingReview',
+          ),
+          now: now,
+        ),
+        isFalse,
+      );
+      expect(
+        isPaymentReceiptUploadEligible(
+          BookingDetails(
+            id: 'booking-1',
+            propertyId: 'property-1',
+            propertyTitle: 'Apartment',
+            status: 'AwaitingPayment',
+            paymentReceiptSubmitted: true,
+            paymentReceiptStatus: 'Rejected',
+            receiptAttempts: 1,
+            resubmissionAllowed: true,
+            expiresAt: now.add(const Duration(minutes: 1)),
+          ),
+          now: now,
+        ),
+        isTrue,
+      );
+      expect(
+        isPaymentReceiptUploadEligible(
+          BookingDetails(
+            id: eligible.id,
+            propertyId: eligible.propertyId,
+            propertyTitle: eligible.propertyTitle,
+            status: 'PendingPaymentReview',
+            receiptAttempts: eligible.receiptAttempts,
+            expiresAt: eligible.expiresAt,
+            resubmissionAllowed: eligible.resubmissionAllowed,
+          ),
+          now: now,
+        ),
+        isFalse,
+      );
+      expect(
+        isPaymentReceiptUploadEligible(
+          BookingDetails(
+            id: 'booking-1',
+            propertyId: 'property-1',
+            propertyTitle: 'Apartment',
+            status: 'AwaitingPayment',
+            receiptAttempts: 2,
+            expiresAt: now.add(const Duration(minutes: 1)),
+          ),
+          now: now,
+        ),
+        isTrue,
+      );
+      expect(
+        isPaymentReceiptUploadEligible(
+          BookingDetails(
+            id: 'booking-1',
+            propertyId: 'property-1',
+            propertyTitle: 'Apartment',
+            status: 'AwaitingPayment',
+            expiresAt: now,
+          ),
+          now: now,
+        ),
+        isTrue,
+      );
+    },
+  );
+
+  test('booking details keep fallback data when detail API fails', () async {
+    final repository = _BookingRepository()
+      ..bookingDetailsError = const AppException(
+        errorType: AppErrorType.server,
+        message: 'Details unavailable',
+      )
+      ..property = const PropertyDetails(
+        id: 'property-fallback',
+        title: 'Fallback property',
+      );
+    final cubit = BookingDetailsCubit(repository);
+    addTearDown(cubit.close);
+    const fallback = BookingDetails(
+      id: 'booking-fallback',
+      propertyId: 'property-fallback',
+      propertyTitle: 'Fallback property',
+      checkInDate: null,
+      checkOutDate: null,
       status: 'AwaitingPayment',
-      receiptAttempts: 1,
-      expiresAt: now.add(const Duration(minutes: 1)),
-      resubmissionAllowed: true,
+      financialSnapshot: BookingFinancialSnapshot(grossAmount: 500),
     );
-    expect(isPaymentReceiptUploadEligible(eligible, now: now), isTrue);
-    expect(
-      isPaymentReceiptUploadEligible(
-        BookingDetails(
-          id: 'booking-1',
-          propertyId: 'property-1',
-          propertyTitle: 'Apartment',
-          status: 'AwaitingPayment',
-          paymentReceiptSubmitted: false,
-          paymentReceiptStatus: 'PendingReview',
-        ),
-        now: now,
-      ),
-      isFalse,
-    );
-    expect(
-      isPaymentReceiptUploadEligible(
-        BookingDetails(
-          id: 'booking-1',
-          propertyId: 'property-1',
-          propertyTitle: 'Apartment',
-          status: 'AwaitingPayment',
-          paymentReceiptSubmitted: true,
-          paymentReceiptStatus: 'Rejected',
-          receiptAttempts: 1,
-          resubmissionAllowed: true,
-          expiresAt: now.add(const Duration(minutes: 1)),
-        ),
-        now: now,
-      ),
-      isTrue,
-    );
-    expect(
-      isPaymentReceiptUploadEligible(
-        BookingDetails(
-          id: eligible.id,
-          propertyId: eligible.propertyId,
-          propertyTitle: eligible.propertyTitle,
-          status: 'PendingPaymentReview',
-          receiptAttempts: eligible.receiptAttempts,
-          expiresAt: eligible.expiresAt,
-          resubmissionAllowed: eligible.resubmissionAllowed,
-        ),
-        now: now,
-      ),
-      isFalse,
-    );
-    expect(
-      isPaymentReceiptUploadEligible(
-        BookingDetails(
-          id: 'booking-1',
-          propertyId: 'property-1',
-          propertyTitle: 'Apartment',
-          status: 'AwaitingPayment',
-          receiptAttempts: 2,
-          expiresAt: now.add(const Duration(minutes: 1)),
-        ),
-        now: now,
-      ),
-      isFalse,
-    );
-    expect(
-      isPaymentReceiptUploadEligible(
-        BookingDetails(
-          id: 'booking-1',
-          propertyId: 'property-1',
-          propertyTitle: 'Apartment',
-          status: 'AwaitingPayment',
-          expiresAt: now,
-        ),
-        now: now,
-      ),
-      isFalse,
-    );
+
+    await cubit.load('booking-fallback', fallbackBooking: fallback);
+
+    expect(cubit.state, isA<BookingDetailsLoaded>());
+    final state = cubit.state as BookingDetailsLoaded;
+    expect(state.booking.id, 'booking-fallback');
+    expect(state.booking.propertyTitle, 'Fallback property');
+    expect(state.booking.financialSnapshot.grossAmount, 500);
+    expect(repository.bookingDetailCalls, 1);
   });
 
   test('confirmed dates block nights but checkout remains exclusive', () async {
@@ -669,6 +705,7 @@ class _BookingRepository extends BookingRepository {
   int bookingDetailCalls = 0;
   int receiptCalls = 0;
   Object? receiptError;
+  Object? bookingDetailsError;
   Completer<void>? receiptCompleter;
 
   @override
@@ -748,6 +785,8 @@ class _BookingRepository extends BookingRepository {
   @override
   Future<BookingDetails> getBookingDetails(String bookingId) async {
     bookingDetailCalls++;
+    final error = bookingDetailsError;
+    if (error != null) throw error;
     if (bookingDetailsQueue.isNotEmpty) {
       return bookingDetailsQueue.removeAt(0);
     }

@@ -13,10 +13,13 @@ import 'package:egypto/features/bookings/presentation/booking_error_localizer.da
 import 'package:egypto/features/bookings/presentation/cubit/guest_booking_cubit.dart';
 import 'package:egypto/features/bookings/presentation/payment_status_label.dart';
 import 'package:egypto/features/bookings/presentation/screens/payment_receipt_screen.dart';
+import 'package:egypto/features/bookings/presentation/screens/booking_payment_screen.dart';
 import 'package:egypto/features/home/data/models/search_properties_page.dart';
+import 'package:egypto/features/location/data/models/location_place.dart';
 import 'package:egypto/features/my_account/data/models/user_profile_model.dart';
 import 'package:egypto/features/my_account/presentation/identity_verification/identity_verification_cubit.dart';
 import 'package:egypto/features/my_account/screens/identity_verification_screen.dart';
+import 'package:egypto/features/bookings/presentation/screens/property_location_map_viewer.dart';
 import 'package:egypto/generated/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -29,11 +32,13 @@ class PropertyDetailsScreen extends StatelessWidget {
     required this.property,
     required this.profile,
     required this.onProfileChanged,
+    this.propertyMapBuilder,
   });
 
   final SearchProperty property;
   final UserProfileModel? profile;
   final ValueChanged<UserProfileModel> onProfileChanged;
+  final PropertyDetailsMapBuilder? propertyMapBuilder;
 
   @override
   Widget build(BuildContext context) => BlocProvider(
@@ -42,6 +47,7 @@ class PropertyDetailsScreen extends StatelessWidget {
       property: property,
       profile: profile,
       onProfileChanged: onProfileChanged,
+      propertyMapBuilder: propertyMapBuilder,
     ),
   );
 }
@@ -51,11 +57,13 @@ class _PropertyDetailsView extends StatefulWidget {
     required this.property,
     required this.profile,
     required this.onProfileChanged,
+    required this.propertyMapBuilder,
   });
 
   final SearchProperty property;
   final UserProfileModel? profile;
   final ValueChanged<UserProfileModel> onProfileChanged;
+  final PropertyDetailsMapBuilder? propertyMapBuilder;
 
   @override
   State<_PropertyDetailsView> createState() => _PropertyDetailsViewState();
@@ -68,6 +76,7 @@ class _PropertyDetailsViewState extends State<_PropertyDetailsView>
   DateTime? _checkOut;
   DateTime _calendarMonth = DateTime(DateTime.now().year, DateTime.now().month);
   PageRoute<dynamic>? _subscribedRoute;
+  bool _paymentScreenOpened = false;
 
   @override
   void initState() {
@@ -114,6 +123,17 @@ class _PropertyDetailsViewState extends State<_PropertyDetailsView>
     return BlocConsumer<GuestBookingCubit, BookingFlowState>(
       listener: (context, state) {
         if (state is BookingCreated) {
+          if (!_paymentScreenOpened) {
+            _paymentScreenOpened = true;
+            Navigator.of(context).push<void>(
+              MaterialPageRoute<void>(
+                builder: (_) => BookingPaymentScreen(
+                  booking: state.booking,
+                  profile: _profile,
+                ),
+              ),
+            );
+          }
           ScaffoldMessenger.of(context)
             ..hideCurrentSnackBar()
             ..showSnackBar(
@@ -126,6 +146,7 @@ class _PropertyDetailsViewState extends State<_PropertyDetailsView>
           return _BookingConfirmationView(
             property: widget.property,
             booking: state.booking,
+            profile: _profile,
           );
         }
         if (state is BookingFlowLoading) {
@@ -189,6 +210,10 @@ class _PropertyDetailsViewState extends State<_PropertyDetailsView>
             : state is BookingFlowFailure
             ? state.availabilityYear
             : null;
+        final title = property.title.isEmpty
+            ? widget.property.title
+            : property.title;
+        final location = _location(property, widget.property);
         return EgyptoLoadingOverlay(
           isLoading: isCreating,
           child: Scaffold(
@@ -203,57 +228,52 @@ class _PropertyDetailsViewState extends State<_PropertyDetailsView>
                         property: property,
                         fallback: widget.property,
                       ),
-                      SizedBox(height: 18.h),
+                      SizedBox(height: 20.h),
                       Text(
-                        property.title.isEmpty
-                            ? widget.property.title
-                            : property.title,
+                        title,
                         style: TextStyle(
                           color: theme.colorScheme.onSurface,
-                          fontSize: 24.sp,
+                          fontSize: 26.sp,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-                      if (property.city?.isNotEmpty == true ||
-                          widget.property.city?.isNotEmpty == true) ...[
-                        SizedBox(height: 6.h),
-                        Text(
-                          _location(property, widget.property)!,
-                          style: TextStyle(
-                            color: theme.colorScheme.onSurfaceVariant,
-                            fontSize: 14.sp,
-                          ),
-                        ),
-                      ],
-                      if (property.address?.isNotEmpty == true) ...[
-                        SizedBox(height: 5.h),
-                        Text(
-                          property.address!,
-                          style: TextStyle(
-                            color: theme.colorScheme.onSurfaceVariant,
-                            fontSize: 13.sp,
-                          ),
-                        ),
-                      ],
                       if (property.description?.isNotEmpty == true) ...[
-                        SizedBox(height: 14.h),
+                        SizedBox(height: 8.h),
                         Text(
                           property.description!,
                           style: TextStyle(
-                            color: theme.colorScheme.onSurface,
-                            height: 1.5,
-                            fontSize: 14.sp,
+                            color: theme.colorScheme.onSurfaceVariant,
+                            height: 1.55,
+                            fontSize: 14.5.sp,
                           ),
                         ),
                       ],
-                      if (property.guests != null) ...[
-                        SizedBox(height: 10.h),
-                        Text(
-                          S.of(context).propertyCapacity(property.guests!),
-                          style: TextStyle(
-                            color: theme.colorScheme.onSurfaceVariant,
-                            fontSize: 13.sp,
-                          ),
+                      if (_hasCapacity(property)) ...[
+                        SizedBox(height: 18.h),
+                        _PropertyCapacityRow(property: property),
+                      ],
+                      if (location != null) ...[
+                        SizedBox(height: 18.h),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(
+                              Icons.location_on_outlined,
+                              color: theme.colorScheme.primary,
+                              size: 20.sp,
+                            ),
+                            SizedBox(width: 6.w),
+                            Expanded(
+                              child: Text(
+                                location,
+                                style: TextStyle(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                  fontSize: 14.sp,
+                                  height: 1.35,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                       SizedBox(height: 22.h),
@@ -343,6 +363,15 @@ class _PropertyDetailsViewState extends State<_PropertyDetailsView>
                       ],
                       SizedBox(height: 22.h),
                       _bookingAction(context, property, isCreating),
+                      SizedBox(height: 24.h),
+                      _PropertyLocationSection(
+                        property: property,
+                        mapBuilder: widget.propertyMapBuilder,
+                      ),
+                      if (_hostName(property).isNotEmpty) ...[
+                        SizedBox(height: 22.h),
+                        _HostInformation(name: _hostName(property)),
+                      ],
                     ],
                   ),
                 ],
@@ -593,10 +622,12 @@ class _BookingConfirmationView extends StatelessWidget {
   const _BookingConfirmationView({
     required this.property,
     required this.booking,
+    required this.profile,
   });
 
   final SearchProperty property;
   final BookingDetails booking;
+  final UserProfileModel? profile;
 
   @override
   Widget build(BuildContext context) {
@@ -684,7 +715,10 @@ class _BookingConfirmationView extends StatelessWidget {
                   builder: (_) => BlocProvider(
                     create: (_) =>
                         getIt<BookingDetailsCubit>()..load(booking.id),
-                    child: PaymentReceiptScreen(booking: booking),
+                    child: PaymentReceiptScreen(
+                      booking: booking,
+                      profile: profile,
+                    ),
                   ),
                 ),
               ),
@@ -744,56 +778,420 @@ class _BookingConfirmationView extends StatelessWidget {
   }
 }
 
-class _PropertyImage extends StatelessWidget {
+class _PropertyImage extends StatefulWidget {
   const _PropertyImage({required this.property, required this.fallback});
 
   final PropertyDetails property;
   final SearchProperty fallback;
 
   @override
+  State<_PropertyImage> createState() => _PropertyImageState();
+}
+
+class _PropertyImageState extends State<_PropertyImage> {
+  late final PageController _controller;
+  late final List<_GalleryImage> _images;
+  late int _currentPage;
+
+  @override
+  void initState() {
+    super.initState();
+    _images = _propertyGalleryImages(widget.property, widget.fallback);
+    final coverIndex = _images.indexWhere((image) => image.isCover);
+    _currentPage = coverIndex < 0 ? 0 : coverIndex;
+    _controller = PageController(initialPage: _currentPage);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final imageUrls = property.images
-        .map((image) => image.url)
-        .map(ApiConstants.resolveMediaUrl)
-        .whereType<String>()
-        .toList(growable: false);
-    final fallbackUrl = ApiConstants.resolveMediaUrl(
-      property.coverImageUrl ?? fallback.coverImageUrl,
-    );
-    final urls = imageUrls.isNotEmpty
-        ? imageUrls
-        : fallbackUrl == null
-        ? const <String>[]
-        : [fallbackUrl];
     return ClipRRect(
       borderRadius: BorderRadius.circular(20.r),
       child: SizedBox(
-        height: 230.h,
-        child: urls.isEmpty
-            ? ColoredBox(
-                color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                child: Icon(Icons.apartment_rounded, size: 54.sp),
-              )
-            : PageView(
-                children: urls
-                    .map(
-                      (url) => Image.network(
-                        url,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => ColoredBox(
-                          color: Theme.of(context)
-                              .colorScheme
-                              .surfaceContainerHighest,
-                          child: Icon(Icons.apartment_rounded, size: 54.sp),
+        height: 260.h,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (_images.isEmpty)
+              _galleryPlaceholder(context)
+            else
+              PageView.builder(
+                controller: _controller,
+                itemCount: _images.length,
+                onPageChanged: (page) => setState(() => _currentPage = page),
+                itemBuilder: (context, index) => GestureDetector(
+                  key: ValueKey('property-image-$index'),
+                  onTap: () => _openViewer(context),
+                  child: Image.network(
+                    _images[index].url,
+                    fit: BoxFit.cover,
+                    loadingBuilder: (context, child, progress) {
+                      if (progress == null) return child;
+                      return _galleryPlaceholder(context, showLoading: true);
+                    },
+                    errorBuilder: (_, _, _) => _galleryPlaceholder(context),
+                  ),
+                ),
+              ),
+            if (_images.isNotEmpty)
+              PositionedDirectional(
+                end: 12.w,
+                bottom: 12.h,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.58),
+                    borderRadius: BorderRadius.circular(20.r),
+                  ),
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: 10.w,
+                      vertical: 5.h,
+                    ),
+                    child: Directionality(
+                      textDirection: TextDirection.ltr,
+                      child: Text(
+                        '${_currentPage + 1} / ${_images.length}',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 12.sp,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
-                    )
-                    .toList(growable: false),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _galleryPlaceholder(BuildContext context, {bool showLoading = false}) {
+    final theme = Theme.of(context);
+    return ColoredBox(
+      color: theme.colorScheme.surfaceContainerHighest,
+      child: Center(
+        child: showLoading
+            ? const CircularProgressIndicator()
+            : Icon(
+                Icons.apartment_rounded,
+                color: theme.colorScheme.onSurfaceVariant,
+                size: 54.sp,
               ),
       ),
     );
   }
+
+  Future<void> _openViewer(BuildContext context) async {
+    if (_images.isEmpty) return;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (_) =>
+            _PropertyGalleryViewer(images: _images, initialPage: _currentPage),
+      ),
+    );
+  }
 }
+
+class _PropertyGalleryViewer extends StatefulWidget {
+  const _PropertyGalleryViewer({
+    required this.images,
+    required this.initialPage,
+  });
+
+  final List<_GalleryImage> images;
+  final int initialPage;
+
+  @override
+  State<_PropertyGalleryViewer> createState() => _PropertyGalleryViewerState();
+}
+
+class _PropertyGalleryViewerState extends State<_PropertyGalleryViewer> {
+  late final PageController _controller = PageController(
+    initialPage: widget.initialPage,
+  );
+  late int _currentPage = widget.initialPage;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: Colors.black,
+    appBar: AppBar(
+      backgroundColor: Colors.black,
+      foregroundColor: Colors.white,
+      title: Directionality(
+        textDirection: TextDirection.ltr,
+        child: Text('${_currentPage + 1} / ${widget.images.length}'),
+      ),
+      leading: IconButton(
+        tooltip: S.of(context).closeImageViewer,
+        onPressed: () => Navigator.of(context).pop(),
+        icon: const Icon(Icons.close_rounded),
+      ),
+    ),
+    body: PageView.builder(
+      controller: _controller,
+      itemCount: widget.images.length,
+      onPageChanged: (page) => setState(() => _currentPage = page),
+      itemBuilder: (context, index) => Center(
+        child: InteractiveViewer(
+          child: Image.network(
+            widget.images[index].url,
+            fit: BoxFit.contain,
+            loadingBuilder: (context, child, progress) {
+              if (progress == null) return child;
+              return const Center(
+                child: CircularProgressIndicator(color: Colors.white),
+              );
+            },
+            errorBuilder: (_, _, _) => Icon(
+              Icons.broken_image_outlined,
+              color: Colors.white70,
+              size: 64.sp,
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _GalleryImage {
+  const _GalleryImage({required this.url, required this.isCover});
+
+  final String url;
+  final bool isCover;
+}
+
+List<_GalleryImage> _propertyGalleryImages(
+  PropertyDetails property,
+  SearchProperty fallback,
+) {
+  final images = property.images.toList()
+    ..sort((first, second) {
+      if (first.displayOrder < 0 && second.displayOrder < 0) return 0;
+      if (first.displayOrder < 0) return 1;
+      if (second.displayOrder < 0) return -1;
+      return first.displayOrder.compareTo(second.displayOrder);
+    });
+  final gallery = images
+      .map(
+        (image) =>
+            (metadata: image, url: ApiConstants.resolveMediaUrl(image.url)),
+      )
+      .where((image) => image.url != null)
+      .map(
+        (image) =>
+            _GalleryImage(url: image.url!, isCover: image.metadata.isCover),
+      )
+      .toList(growable: false);
+  if (gallery.isNotEmpty) return gallery;
+
+  final fallbackUrl = ApiConstants.resolveMediaUrl(
+    property.coverImageUrl ?? fallback.coverImageUrl,
+  );
+  return fallbackUrl == null
+      ? const []
+      : [_GalleryImage(url: fallbackUrl, isCover: true)];
+}
+
+bool _hasCapacity(PropertyDetails property) =>
+    property.guests != null ||
+    property.rooms != null ||
+    property.beds != null ||
+    property.bathrooms != null;
+
+class _PropertyCapacityRow extends StatelessWidget {
+  const _PropertyCapacityRow({required this.property});
+
+  final PropertyDetails property;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = S.of(context);
+    final theme = Theme.of(context);
+    final items = <({int? value, String label, IconData icon})>[
+      (
+        value: property.guests,
+        label: strings.guestsLabel,
+        icon: Icons.groups_2_rounded,
+      ),
+      (
+        value: property.rooms,
+        label: strings.roomsLabel,
+        icon: Icons.meeting_room_outlined,
+      ),
+      (
+        value: property.beds,
+        label: strings.bedsLabel,
+        icon: Icons.bed_outlined,
+      ),
+      (
+        value: property.bathrooms,
+        label: strings.bathroomsLabel,
+        icon: Icons.bathtub_outlined,
+      ),
+    ].where((item) => item.value != null).toList(growable: false);
+
+    return Row(
+      children: [
+        for (var index = 0; index < items.length; index++) ...[
+          if (index > 0)
+            Container(
+              width: 1,
+              height: 38.h,
+              color: theme.colorScheme.outlineVariant,
+            ),
+          Expanded(
+            child: Column(
+              children: [
+                Icon(
+                  items[index].icon,
+                  size: 19.sp,
+                  color: theme.colorScheme.primary,
+                ),
+                SizedBox(height: 4.h),
+                Text(
+                  '${items[index].value} ${items[index].label}',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: theme.colorScheme.onSurfaceVariant,
+                    fontSize: 10.5.sp,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _PropertyLocationSection extends StatelessWidget {
+  const _PropertyLocationSection({
+    required this.property,
+    required this.mapBuilder,
+  });
+
+  final PropertyDetails property;
+  final PropertyDetailsMapBuilder? mapBuilder;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = S.of(context);
+    final coordinates = _propertyCoordinates(property);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _sectionTitle(context, strings.propertyDetailsMapButton),
+        SizedBox(height: 10.h),
+        Card(
+          key: const ValueKey('property-location-map-card'),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: coordinates == null
+                ? null
+                : () => Navigator.of(context).push<void>(
+                    MaterialPageRoute<void>(
+                      builder: (_) => PropertyLocationMapViewer(
+                        location: coordinates,
+                        mapBuilder: mapBuilder,
+                      ),
+                    ),
+                  ),
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 15.h),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.map_outlined,
+                    color: Theme.of(context).colorScheme.primary,
+                    size: 24.sp,
+                  ),
+                  SizedBox(width: 12.w),
+                  Expanded(
+                    child: Text(
+                      coordinates == null
+                          ? strings.propertyMapLocationUnavailable
+                          : strings.propertyDetailsMapButton,
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                  ),
+                  if (coordinates != null)
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _HostInformation extends StatelessWidget {
+  const _HostInformation({required this.name});
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      _sectionTitle(context, S.of(context).propertyHostSection),
+      SizedBox(height: 8.h),
+      Text(
+        name,
+        textAlign: TextAlign.end,
+        style: TextStyle(
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+          fontSize: 14.sp,
+        ),
+      ),
+    ],
+  );
+}
+
+LocationCoordinates? _propertyCoordinates(PropertyDetails property) {
+  final latitude = property.latitude;
+  final longitude = property.longitude;
+  if (latitude == null ||
+      longitude == null ||
+      !latitude.isFinite ||
+      !longitude.isFinite ||
+      latitude < -90 ||
+      latitude > 90 ||
+      longitude < -180 ||
+      longitude > 180) {
+    return null;
+  }
+  return LocationCoordinates(latitude: latitude, longitude: longitude);
+}
+
+String _hostName(PropertyDetails property) =>
+    [property.hostFirstName, property.hostLastName]
+        .whereType<String>()
+        .map((name) => name.trim())
+        .where((name) => name.isNotEmpty)
+        .join(' ');
 
 class _BookingFailureMessage extends StatelessWidget {
   const _BookingFailureMessage({
@@ -1166,12 +1564,28 @@ class _SummaryRow {
 }
 
 String? _location(PropertyDetails property, SearchProperty fallback) {
-  final values = [
-    property.city ?? fallback.city,
+  final candidates = [
+    property.governorate,
+    _nonEmpty(property.city) ?? fallback.city,
     property.address,
-  ].whereType<String>().where((value) => value.isNotEmpty);
+  ];
+  final values = <String>[];
+  for (final candidate in candidates) {
+    final value = candidate?.trim();
+    if (value == null ||
+        value.isEmpty ||
+        values.any(
+          (existing) => existing.toLowerCase() == value.toLowerCase(),
+        )) {
+      continue;
+    }
+    values.add(value);
+  }
   return values.isEmpty ? null : values.join(' · ');
 }
+
+String? _nonEmpty(String? value) =>
+    value == null || value.trim().isEmpty ? null : value;
 
 int _bookingNights(DateTime checkIn, DateTime checkOut) => DateTime.utc(
   checkOut.year,

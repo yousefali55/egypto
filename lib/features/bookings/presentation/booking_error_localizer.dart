@@ -7,6 +7,10 @@ import 'package:flutter/widgets.dart';
 String bookingApiErrorMessage(BuildContext context, BookingApiException error) {
   final strings = S.of(context);
   if (error.code == 'DatesUnavailable') return strings.bookingDatesUnavailable;
+  if (error.code == 'PaymentReceiptResubmissionWindowExpired' ||
+      error.code == 'ReceiptResubmissionWindowExpired') {
+    return strings.paymentReceiptResubmissionWindowExpired;
+  }
   if (error.code == 'InvalidStateTransition') {
     return strings.bookingStateNoLongerValid;
   }

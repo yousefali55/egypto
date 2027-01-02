@@ -93,11 +93,8 @@ class _PropertyLocationMapPickerState extends State<PropertyLocationMapPicker> {
       children: [
         TileLayer(
           urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-          userAgentPackageName: 'com.example.egypto',
+          userAgentPackageName: 'org.egypto.app',
           tileProvider: NetworkTileProvider(
-            headers: const {
-              'User-Agent': 'Egypto Flutter app (+https://api.egyptoasset.com)',
-            },
             cachingProvider: BuiltInMapCachingProvider.getOrCreateInstance(
               maxCacheSize: 128 * 1024 * 1024,
             ),
@@ -215,15 +212,6 @@ class _PropertyLocationMapPickerState extends State<PropertyLocationMapPicker> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(strings.propertyLocationMapTapHint),
-                if (selectedLocation != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: Text(
-                      '${selectedLocation.latitude}, '
-                      '${selectedLocation.longitude}',
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
                 const SizedBox(height: 10),
                 FilledButton(
                   onPressed:

@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:egypto/core/navigation/screens/main_navigation_screen.dart';
 import 'package:egypto/core/theming/app_colors.dart';
 import 'package:egypto/core/widgets/egypto_loading.dart';
 import 'package:egypto/features/bookings/data/models/booking_models.dart';
@@ -7,6 +10,9 @@ import 'package:egypto/features/bookings/presentation/booking_error_localizer.da
 import 'package:egypto/features/bookings/presentation/booking_status_label.dart';
 import 'package:egypto/features/bookings/presentation/cubit/guest_booking_cubit.dart';
 import 'package:egypto/features/bookings/presentation/payment_status_label.dart';
+import 'package:egypto/features/bookings/presentation/screens/payment_receipt_success_screen.dart';
+import 'package:egypto/features/bookings/presentation/widgets/booking_cover_image.dart';
+import 'package:egypto/features/my_account/data/models/user_profile_model.dart';
 import 'package:egypto/generated/l10n.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -19,9 +25,10 @@ import 'package:image_picker_platform_interface/image_picker_platform_interface.
 import 'package:intl/intl.dart' as intl;
 
 class PaymentReceiptScreen extends StatefulWidget {
-  const PaymentReceiptScreen({super.key, required this.booking});
+  const PaymentReceiptScreen({super.key, required this.booking, this.profile});
 
   final BookingDetails booking;
+  final UserProfileModel? profile;
 
   @override
   State<PaymentReceiptScreen> createState() => _PaymentReceiptScreenState();
@@ -31,6 +38,31 @@ class _PaymentReceiptScreenState extends State<PaymentReceiptScreen> {
   final ImagePicker _picker = ImagePicker();
   PaymentReceiptFile? _selected;
   bool _pickingImage = false;
+  Timer? _expirationTimer;
+  DateTime _now = DateTime.now();
+
+  @override
+  void initState() {
+    super.initState();
+    _startExpirationTimer();
+  }
+
+  void _startExpirationTimer() {
+    _expirationTimer?.cancel();
+    final expiry = widget.booking.expiresAt;
+    if (expiry == null || !DateTime.now().isBefore(expiry)) return;
+    _expirationTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      setState(() => _now = DateTime.now());
+      if (!DateTime.now().isBefore(expiry)) _expirationTimer?.cancel();
+    });
+  }
+
+  @override
+  void dispose() {
+    _expirationTimer?.cancel();
+    super.dispose();
+  }
 
   Future<void> _pickImage() async {
     if (_pickingImage || _isUploading(context)) return;
@@ -108,13 +140,9 @@ class _PaymentReceiptScreenState extends State<PaymentReceiptScreen> {
     final cubit = context.read<BookingDetailsCubit>();
     final currentState = cubit.state;
     if (currentState is BookingDetailsLoaded &&
-        !isPaymentReceiptUploadEligible(currentState.booking)) {
+        !isPaymentReceiptUploadEligible(currentState.booking, now: _now)) {
       final booking = currentState.booking;
-      final message = isPaymentWindowExpired(booking)
-          ? S.of(context).paymentExpired
-          : booking.receiptAttempts != null && booking.receiptAttempts! >= 2
-          ? S.of(context).paymentReceiptAttemptsRemaining(0)
-          : isPaymentReceiptAwaitingReview(booking)
+      final message = isPaymentReceiptAwaitingReview(booking)
           ? S.of(context).paymentReceiptSubmitted
           : S.of(context).paymentReceiptNotEligibleError;
       _showMessage(message);
@@ -127,10 +155,22 @@ class _PaymentReceiptScreenState extends State<PaymentReceiptScreen> {
     if (!mounted) return;
     if (success) {
       final state = cubit.state;
-      _showMessage(
-        state is BookingDetailsLoaded && state.statusRefreshError != null
-            ? S.of(context).paymentReceiptStatusRefreshError
-            : S.of(context).paymentReceiptSubmitted,
+      final navigator = Navigator.of(context);
+      navigator.pushReplacement<void, void>(
+        MaterialPageRoute<void>(
+          builder: (_) => PaymentReceiptSuccessScreen(
+            booking: widget.booking,
+            onOpenBookings: () => navigator.pushAndRemoveUntil<void>(
+              MaterialPageRoute<void>(
+                builder: (_) => const MainNavigationScreen(initialIndex: 2),
+              ),
+              (route) => false,
+            ),
+            statusRefreshError: state is BookingDetailsLoaded
+                ? state.statusRefreshError
+                : null,
+          ),
+        ),
       );
     } else {
       final state = cubit.state;
@@ -206,6 +246,17 @@ class _PaymentReceiptScreenState extends State<PaymentReceiptScreen> {
           .add_jm()
           .format(value.toLocal());
 
+  String _formatDate(BuildContext context, DateTime? date) => date == null
+      ? S.of(context).notAvailable
+      : intl.DateFormat.yMMMd(Localizations.localeOf(context).toLanguageTag())
+            .format(date.toLocal());
+
+  String _formatAmount(BuildContext context, double amount) =>
+      intl.NumberFormat(
+        '#,##0.00',
+        Localizations.localeOf(context).toLanguageTag(),
+      ).format(amount);
+
   void _showReceiptError(PaymentReceiptFailure failure) {
     final strings = S.of(context);
     final message = switch (failure) {
@@ -274,21 +325,34 @@ class _PaymentReceiptScreenState extends State<PaymentReceiptScreen> {
             }
             final loaded = state as BookingDetailsLoaded;
             final booking = loaded.booking;
+            final property = loaded.propertyDetails;
+            if (kDebugMode) {
+              debugPrint(
+                '[PaymentReceipt] UI bookingId=${booking.id} propertyId=${booking.propertyId} propertyTitle=${property?.title ?? booking.propertyTitle} amount=${booking.financialSnapshot.grossAmount} checkIn=${booking.checkInDate} checkOut=${booking.checkOutDate}',
+              );
+            }
+            final guestName =
+                [widget.profile?.firstName, widget.profile?.lastName]
+                    .whereType<String>()
+                    .map((value) => value.trim())
+                    .where((value) => value.isNotEmpty)
+                    .join(' ')
+                    .trim();
+            final hostName = [property?.hostFirstName, property?.hostLastName]
+                .whereType<String>()
+                .map((value) => value.trim())
+                .where((value) => value.isNotEmpty)
+                .join(' ')
+                .trim();
             final amount = booking.financialSnapshot.grossAmount;
             final paymentDestination = booking.instapayLink;
             final uploading = loaded.uploading;
-            final status = booking.status?.trim().toLowerCase();
             final isPendingReview = isPaymentReceiptAwaitingReview(booking);
             final receiptSubmitted = loaded.receiptSubmitted || isPendingReview;
-            final isExpired = isPaymentWindowExpired(booking);
-            final attempts = booking.receiptAttempts;
-            final int? remainingAttempts = attempts == null
-                ? null
-                : attempts >= 2
-                ? 0
-                : 2 - attempts;
-            final canUpload =
-                isPaymentReceiptUploadEligible(booking) && !isExpired;
+            final canUpload = isPaymentReceiptUploadEligible(
+              booking,
+              now: _now,
+            );
             final progress = loaded.uploadProgress;
             return ListView(
               padding: EdgeInsets.fromLTRB(20.w, 16.h, 20.w, 30.h),
@@ -299,6 +363,73 @@ class _PaymentReceiptScreenState extends State<PaymentReceiptScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        if (property?.coverImageUrl?.trim().isNotEmpty ==
+                                true ||
+                            booking.coverImageUrl?.trim().isNotEmpty == true)
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(14.r),
+                            child: BookingCoverImage(
+                              path:
+                                  property?.coverImageUrl ??
+                                  booking.coverImageUrl,
+                              width: double.infinity,
+                              height: 170.h,
+                            ),
+                          ),
+                        if (property?.coverImageUrl?.trim().isNotEmpty ==
+                                true ||
+                            booking.coverImageUrl?.trim().isNotEmpty == true)
+                          SizedBox(height: 14.h),
+                        Text(
+                          property?.title.isNotEmpty == true
+                              ? property!.title
+                              : booking.propertyTitle.isNotEmpty
+                              ? booking.propertyTitle
+                              : strings.notAvailable,
+                          style: TextStyle(
+                            fontSize: 21.sp,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        SizedBox(height: 12.h),
+                        if (guestName.isNotEmpty)
+                          _BookingSummaryRow(
+                            label: strings.guestNameLabel,
+                            value: guestName,
+                          ),
+                        if (guestName.isEmpty)
+                          _BookingSummaryRow(
+                            label: strings.guestNameLabel,
+                            value: strings.notAvailable,
+                          ),
+                        if (hostName.isNotEmpty)
+                          _BookingSummaryRow(
+                            label: strings.hostNameLabel,
+                            value: hostName,
+                          ),
+                        if (hostName.isEmpty)
+                          _BookingSummaryRow(
+                            label: strings.hostNameLabel,
+                            value: strings.notAvailable,
+                          ),
+                        _BookingSummaryRow(
+                          label: strings.checkInDate,
+                          value: _formatDate(context, booking.checkInDate),
+                        ),
+                        _BookingSummaryRow(
+                          label: strings.checkOutDate,
+                          value: _formatDate(context, booking.checkOutDate),
+                        ),
+                        _BookingSummaryRow(
+                          label: strings.grossAmountLabel,
+                          value: amount == null
+                              ? strings.notAvailable
+                              : '${_formatAmount(context, amount)} ${strings.egp}',
+                        ),
+                        if (loaded.propertyLoading) ...[
+                          SizedBox(height: 8.h),
+                          const LinearProgressIndicator(),
+                        ],
                         Text(
                           strings.paymentInstructionsTitle,
                           style: TextStyle(
@@ -358,33 +489,6 @@ class _PaymentReceiptScreenState extends State<PaymentReceiptScreen> {
                           Text(
                             '${strings.bookingExpiresAt}: ${_dateTime(context, booking.expiresAt!)}',
                           ),
-                        ],
-                        if (isExpired) ...[
-                          SizedBox(height: 10.h),
-                          Text(
-                            strings.paymentExpired,
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.error,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                        if (remainingAttempts != null &&
-                            status == 'awaitingpayment' &&
-                            !isExpired &&
-                            !isPendingReview) ...[
-                          SizedBox(height: 8.h),
-                          Text(
-                            strings.paymentReceiptAttemptsRemaining(
-                              remainingAttempts,
-                            ),
-                          ),
-                        ],
-                        if (status == 'awaitingpayment' &&
-                            !isExpired &&
-                            booking.resubmissionAllowed == false) ...[
-                          SizedBox(height: 8.h),
-                          Text(strings.paymentReceiptNotEligibleError),
                         ],
                         SizedBox(height: 10.h),
                         if (amount != null)
@@ -474,16 +578,43 @@ class _PaymentReceiptScreenState extends State<PaymentReceiptScreen> {
                 SizedBox(height: 16.h),
                 Card(
                   clipBehavior: Clip.antiAlias,
-                  child: Container(
+                  child: SizedBox(
                     height: 260.h,
                     width: double.infinity,
-                    color: Theme.of(context)
-                        .colorScheme
-                        .surfaceContainerHighest,
-                    alignment: Alignment.center,
-                    child: _selected == null
-                        ? Text(strings.paymentReceiptSelectImage)
-                        : Image.memory(_selected!.bytes, fit: BoxFit.contain),
+                    child: ColoredBox(
+                      color: Theme.of(context)
+                          .colorScheme
+                          .surfaceContainerHighest,
+                      child: Stack(
+                        children: [
+                          Positioned.fill(
+                            child: _selected == null
+                                ? Center(
+                                    child: Text(
+                                      strings.paymentReceiptSelectImage,
+                                      textAlign: TextAlign.center,
+                                    ),
+                                  )
+                                : Image.memory(
+                                    _selected!.bytes,
+                                    fit: BoxFit.contain,
+                                  ),
+                          ),
+                          if (_selected != null)
+                            PositionedDirectional(
+                              top: 6,
+                              end: 6,
+                              child: IconButton.filledTonal(
+                                tooltip: strings.paymentReceiptRemove,
+                                onPressed: uploading || _pickingImage
+                                    ? null
+                                    : () => setState(() => _selected = null),
+                                icon: const Icon(Icons.close_rounded),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
                 SizedBox(height: 12.h),
@@ -555,4 +686,31 @@ class _PaymentReceiptScreenState extends State<PaymentReceiptScreen> {
       ),
     );
   }
+}
+
+class _BookingSummaryRow extends StatelessWidget {
+  const _BookingSummaryRow({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.only(bottom: 8.h),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Text(
+            label,
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+        SizedBox(width: 12.w),
+        Flexible(child: Text(value, textAlign: TextAlign.end)),
+      ],
+    ),
+  );
 }

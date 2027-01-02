@@ -117,6 +117,58 @@ void main() {
     },
   );
 
+  test('failed payment approval keeps the item and does not confirm', () async {
+    const bookingId = 'booking-payment-failure';
+    final repository = _AdminRepo()
+      ..pendingPayments = [
+        {'bookingId': bookingId, 'paymentStatus': 'PendingReview'},
+      ]
+      ..approveError = const AppException(
+        errorType: AppErrorType.server,
+        message: 'Approval failed',
+      );
+    final cubit = AdminCubit(repository);
+    addTearDown(cubit.close);
+
+    await cubit.loadPendingPayments();
+    final succeeded = await cubit.approvePayment(
+      bookingId,
+      const ConfirmReceiptRequest(actualAmount: 125),
+    );
+
+    expect(succeeded, isFalse);
+    expect(repository.approvedPaymentIds, [bookingId]);
+    expect(cubit.state.payments, hasLength(1));
+    expect(cubit.state.actionError?.errorType, AppErrorType.server);
+    expect(cubit.state.processing, isFalse);
+  });
+
+  test(
+    'failed payment rejection keeps the item and does not confirm',
+    () async {
+      const bookingId = 'booking-rejection-failure';
+      final repository = _AdminRepo()
+        ..pendingPayments = [
+          {'bookingId': bookingId, 'paymentStatus': 'PendingReview'},
+        ]
+        ..rejectError = const AppException(
+          errorType: AppErrorType.server,
+          message: 'Rejection failed',
+        );
+      final cubit = AdminCubit(repository);
+      addTearDown(cubit.close);
+
+      await cubit.loadPendingPayments();
+      final succeeded = await cubit.rejectPayment(bookingId, 'Invalid receipt');
+
+      expect(succeeded, isFalse);
+      expect(repository.rejectedPaymentIds, [bookingId]);
+      expect(cubit.state.payments, hasLength(1));
+      expect(cubit.state.actionError?.errorType, AppErrorType.server);
+      expect(cubit.state.processing, isFalse);
+    },
+  );
+
   test('Admin booking list and details load through the Admin Cubit', () async {
     final repository = _AdminRepo()
       ..adminBookings = AdminBookingPage(
@@ -257,6 +309,7 @@ class _AdminRepo extends AdminRepo {
   Object? financialQueue = [];
   AppException? rejectError;
   bool failPendingPaymentRefresh = false;
+  AppException? approveError;
   List<Map<String, dynamic>> pendingPayments = [];
   final List<(String?, String?)> financialFilters = [];
   final List<String> resolvedDisputeIds = [];
@@ -269,6 +322,7 @@ class _AdminRepo extends AdminRepo {
   final List<String> rejectedUserIds = [];
   final List<String> acceptedManualIds = [];
   final List<String> approvedPaymentIds = [];
+  final List<String> rejectedPaymentIds = [];
 
   @override
   Future<dynamic> getDashboardStats() async => dashboardStats;
@@ -333,6 +387,16 @@ class _AdminRepo extends AdminRepo {
     ConfirmReceiptRequest request,
   ) async {
     approvedPaymentIds.add(bookingId);
+    final error = approveError;
+    if (error != null) throw error;
+    return null;
+  }
+
+  @override
+  Future<Object?> rejectPayment(String bookingId, String reason) async {
+    rejectedPaymentIds.add(bookingId);
+    final error = rejectError;
+    if (error != null) throw error;
     return null;
   }
 

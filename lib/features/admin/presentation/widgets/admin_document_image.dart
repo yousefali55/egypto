@@ -184,31 +184,43 @@ class AdminPaymentReceiptDocument extends StatelessWidget {
           child: Text(label, style: theme.textTheme.titleSmall),
         ),
         ClipRRect(
-          borderRadius: BorderRadius.circular(8),
-          child: Container(
-            height: 280,
-            width: double.infinity,
+          borderRadius: BorderRadius.circular(12),
+          child: Material(
             color: theme.colorScheme.surfaceContainerHighest,
-            alignment: Alignment.center,
-            child: bytes.isEmpty
-                ? _DocumentMessage(message: S.of(context).adminImageLoadError)
-                : !isPreviewableImage
-                ? _DocumentMessage(
-                    message: S.of(context).adminUnsupportedReceiptFormat,
-                  )
-                : GestureDetector(
-                    onTap: () => _showPreview(context),
-                    child: Image.memory(
-                      bytes,
-                      fit: BoxFit.contain,
+            child: InkWell(
+              onTap: bytes.isEmpty || !isPreviewableImage
+                  ? null
+                  : () => _showPreview(context),
+              child: bytes.isEmpty
+                  ? SizedBox(
                       width: double.infinity,
-                      height: double.infinity,
-                      errorBuilder: (context, error, stackTrace) =>
-                          _DocumentMessage(
-                            message: S.of(context).adminImageLoadError,
-                          ),
+                      height: 220,
+                      child: _DocumentMessage(
+                        message: S.of(context).adminImageLoadError,
+                      ),
+                    )
+                  : !isPreviewableImage
+                  ? SizedBox(
+                      width: double.infinity,
+                      height: 220,
+                      child: _DocumentMessage(
+                        message: S.of(context).adminUnsupportedReceiptFormat,
+                      ),
+                    )
+                  : Image.memory(
+                      bytes,
+                      width: double.infinity,
+                      fit: BoxFit.contain,
+                      gaplessPlayback: true,
+                      errorBuilder: (context, error, stackTrace) => SizedBox(
+                        width: double.infinity,
+                        height: 220,
+                        child: _DocumentMessage(
+                          message: S.of(context).adminImageLoadError,
+                        ),
+                      ),
                     ),
-                  ),
+            ),
           ),
         ),
       ],
@@ -230,11 +242,18 @@ class AdminPaymentReceiptDocument extends StatelessWidget {
           ),
           body: Center(
             child: InteractiveViewer(
-              child: Image.memory(
-                bytes,
-                fit: BoxFit.contain,
-                errorBuilder: (context, error, stackTrace) => _DocumentMessage(
-                  message: S.of(context).adminImageLoadError,
+              panEnabled: true,
+              minScale: 1,
+              maxScale: 5,
+              child: SizedBox.expand(
+                child: Image.memory(
+                  bytes,
+                  fit: BoxFit.contain,
+                  gaplessPlayback: true,
+                  errorBuilder: (context, error, stackTrace) =>
+                      _DocumentMessage(
+                        message: S.of(context).adminImageLoadError,
+                      ),
                 ),
               ),
             ),

@@ -1,22 +1,29 @@
 class ConfirmReceiptRequest {
   const ConfirmReceiptRequest({
     required this.actualAmount,
-    required this.currency,
-    required this.transactionTimestamp,
-    required this.externalReference,
+    this.currency = 'EGP',
+    this.transactionTimestamp,
+    this.externalReference,
   });
 
   final double actualAmount;
   final String currency;
-  final String transactionTimestamp;
-  final String externalReference;
+  final String? transactionTimestamp;
+  final String? externalReference;
 
-  Map<String, dynamic> toJson() => {
-    'actualAmount': actualAmount,
-    'currency': currency,
-    'transactionTimestamp': transactionTimestamp,
-    'externalReference': externalReference,
-  };
+  Map<String, dynamic> toJson() {
+    final json = <String, dynamic>{
+      'actualAmount': actualAmount,
+      'currency': currency,
+    };
+    if (transactionTimestamp != null) {
+      json['transactionTimestamp'] = transactionTimestamp;
+    }
+    if (externalReference != null) {
+      json['externalReference'] = externalReference;
+    }
+    return json;
+  }
 }
 
 class RejectReceiptRequest {
@@ -24,28 +31,35 @@ class RejectReceiptRequest {
 
   final String reason;
 
-  Map<String, dynamic> toJson() => {'reason': reason};
+  Map<String, dynamic> toJson() => {'Reason': reason};
 }
 
 class AcceptManualReviewRequest {
   const AcceptManualReviewRequest({
     required this.acceptedAmount,
-    required this.currency,
-    required this.transactionTimestamp,
-    required this.externalReference,
+    this.currency = 'EGP',
+    this.transactionTimestamp,
+    this.externalReference,
   });
 
   final double acceptedAmount;
   final String currency;
-  final String transactionTimestamp;
-  final String externalReference;
+  final String? transactionTimestamp;
+  final String? externalReference;
 
-  Map<String, dynamic> toJson() => {
-    'acceptedAmount': acceptedAmount,
-    'currency': currency,
-    'transactionTimestamp': transactionTimestamp,
-    'externalReference': externalReference,
-  };
+  Map<String, dynamic> toJson() {
+    final json = <String, dynamic>{
+      'acceptedAmount': acceptedAmount,
+      'currency': currency,
+    };
+    if (transactionTimestamp != null) {
+      json['transactionTimestamp'] = transactionTimestamp;
+    }
+    if (externalReference != null) {
+      json['externalReference'] = externalReference;
+    }
+    return json;
+  }
 }
 
 class RejectManualFinancialReviewRequest {

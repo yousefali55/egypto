@@ -37,7 +37,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   late final LocationCubit _locationCubit;
   String? _locationLanguageCode;
   String _searchQuery = '';
-  final Set<String> _favoriteIds = {};
 
   @override
   void initState() {
@@ -335,10 +334,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             return _loadMoreButton(context, isLoadingMore, loadMoreFailed);
           }
           final property = properties[index];
-          final isFavorite = _favoriteIds.contains(property.id);
           return _PropertyCard(
             property: property,
-            isFavorite: isFavorite,
             onTap: () => Navigator.of(context).push<void>(
               MaterialPageRoute<void>(
                 builder: (_) => PropertyDetailsScreen(
@@ -350,15 +347,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 ),
               ),
             ),
-            onFavoritePressed: () {
-              setState(() {
-                if (isFavorite) {
-                  _favoriteIds.remove(property.id);
-                } else {
-                  _favoriteIds.add(property.id);
-                }
-              });
-            },
           );
         },
       ),
@@ -517,17 +505,10 @@ class _HeaderAction extends StatelessWidget {
 }
 
 class _PropertyCard extends StatelessWidget {
-  const _PropertyCard({
-    required this.property,
-    required this.isFavorite,
-    required this.onTap,
-    required this.onFavoritePressed,
-  });
+  const _PropertyCard({required this.property, required this.onTap});
 
   final SearchProperty property;
-  final bool isFavorite;
   final VoidCallback onTap;
-  final VoidCallback onFavoritePressed;
 
   @override
   Widget build(BuildContext context) {
@@ -582,27 +563,6 @@ class _PropertyCard extends StatelessWidget {
                           ),
                         ),
                       ),
-                Positioned(
-                  left: 14.w,
-                  top: 14.h,
-                  child: Material(
-                    color: Colors.black.withValues(alpha: 0.4),
-                    shape: const CircleBorder(),
-                    child: IconButton(
-                      tooltip: isFavorite
-                          ? S.of(context).removeFromFavorites
-                          : S.of(context).addToFavorites,
-                      onPressed: onFavoritePressed,
-                      icon: Icon(
-                        isFavorite
-                            ? Icons.favorite_rounded
-                            : Icons.favorite_border,
-                        color: Colors.white,
-                        size: 21.sp,
-                      ),
-                    ),
-                  ),
-                ),
                 Positioned(
                   left: 12.w,
                   right: 12.w,

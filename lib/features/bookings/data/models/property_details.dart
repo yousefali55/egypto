@@ -4,11 +4,19 @@ class PropertyDetails {
     required this.title,
     this.description,
     this.city,
+    this.governorate,
     this.address,
     this.nightlyPrice,
     this.guests,
+    this.rooms,
+    this.beds,
+    this.bathrooms,
+    this.latitude,
+    this.longitude,
     this.coverImageUrl,
     this.hostId,
+    this.hostFirstName,
+    this.hostLastName,
     this.images = const [],
   });
 
@@ -16,11 +24,19 @@ class PropertyDetails {
   final String title;
   final String? description;
   final String? city;
+  final String? governorate;
   final String? address;
   final double? nightlyPrice;
   final int? guests;
+  final int? rooms;
+  final int? beds;
+  final int? bathrooms;
+  final double? latitude;
+  final double? longitude;
   final String? coverImageUrl;
   final String? hostId;
+  final String? hostFirstName;
+  final String? hostLastName;
   final List<PropertyDetailsImage> images;
 
   factory PropertyDetails.fromJson(Map<String, dynamic> value) {
@@ -31,7 +47,8 @@ class PropertyDetails {
         ? Map<String, dynamic>.from(json['location'] as Map)
         : const <String, dynamic>{};
     final price = json['nightlyPrice'];
-    final capacity = json['guests'];
+    final latitude = json['latitude'] ?? location['latitude'];
+    final longitude = json['longitude'] ?? location['longitude'];
     final host = json['host'] is Map
         ? Map<String, dynamic>.from(json['host'] as Map)
         : const <String, dynamic>{};
@@ -40,11 +57,19 @@ class PropertyDetails {
       title: json['title']?.toString() ?? '',
       description: json['description']?.toString(),
       city: (json['city'] ?? location['city'])?.toString(),
+      governorate: (json['governorate'] ?? location['governorate'])?.toString(),
       address: (json['address'] ?? location['address'])?.toString(),
       nightlyPrice: price is num ? price.toDouble() : null,
-      guests: capacity is num ? capacity.toInt() : null,
+      guests: _asInt(json['guests']),
+      rooms: _asInt(json['rooms']),
+      beds: _asInt(json['beds']),
+      bathrooms: _asInt(json['bathrooms']),
+      latitude: _asDouble(latitude),
+      longitude: _asDouble(longitude),
       coverImageUrl: (json['coverImageUrl'] ?? json['imageUrl'])?.toString(),
       hostId: (json['hostId'] ?? host['id'])?.toString(),
+      hostFirstName: host['firstName']?.toString(),
+      hostLastName: host['lastName']?.toString(),
       images: json['images'] is List
           ? (json['images'] as List)
                 .whereType<Map>()
@@ -59,6 +84,12 @@ class PropertyDetails {
     );
   }
 }
+
+int? _asInt(Object? value) =>
+    value is num ? value.toInt() : int.tryParse(value?.toString() ?? '');
+
+double? _asDouble(Object? value) =>
+    value is num ? value.toDouble() : double.tryParse(value?.toString() ?? '');
 
 class PropertyDetailsImage {
   const PropertyDetailsImage({

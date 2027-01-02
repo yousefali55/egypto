@@ -2,6 +2,7 @@ import 'package:bloc/bloc.dart';
 import 'package:egypto/features/bookings/data/models/booking_models.dart';
 import 'package:egypto/features/bookings/data/models/payment_receipt_file.dart';
 import 'package:egypto/features/bookings/data/models/property_details.dart';
+import 'package:flutter/foundation.dart';
 import 'package:egypto/features/bookings/data/repository/booking_repository.dart';
 
 sealed class BookingFlowState {}
@@ -195,7 +196,11 @@ class GuestBookingCubit extends Cubit<BookingFlowState> {
         return AvailabilityRangeResult.unknown;
       }
       final checkInDate = DateTime(checkIn.year, checkIn.month, checkIn.day);
-      final checkOutDate = DateTime(checkOut.year, checkOut.month, checkOut.day);
+      final checkOutDate = DateTime(
+        checkOut.year,
+        checkOut.month,
+        checkOut.day,
+      );
       for (
         var date = checkInDate;
         date.isBefore(checkOutDate);
@@ -222,11 +227,12 @@ class GuestBookingCubit extends Cubit<BookingFlowState> {
     _creating = true;
     emit(BookingCreating(property));
     try {
-      final booking = await _repository.createBooking(
+      final createdBooking = await _repository.createBooking(
         propertyId: propertyId,
         checkInDate: checkInDate,
         checkOutDate: checkOutDate,
       );
+      final booking = createdBooking.withFallbackPropertyTitle(property.title);
       if (!isClosed) {
         _bookingCreated = true;
         emit(BookingCreated(booking));
@@ -359,6 +365,9 @@ final class BookingDetailsLoaded extends BookingDetailsState {
     this.disputeSubmitted = false,
     this.disputeError,
     this.statusRefreshError,
+    this.propertyDetails,
+    this.propertyLoading = false,
+    this.propertyError,
   });
 
   final BookingDetails booking;
@@ -370,6 +379,9 @@ final class BookingDetailsLoaded extends BookingDetailsState {
   final bool disputeSubmitted;
   final Object? disputeError;
   final Object? statusRefreshError;
+  final PropertyDetails? propertyDetails;
+  final bool propertyLoading;
+  final Object? propertyError;
 }
 
 class BookingDetailsCubit extends Cubit<BookingDetailsState> {
@@ -379,14 +391,70 @@ class BookingDetailsCubit extends Cubit<BookingDetailsState> {
   bool _uploading = false;
   bool _raisingDispute = false;
 
-  Future<void> load(String bookingId) async {
+  Future<void> load(String bookingId, {BookingDetails? fallbackBooking}) async {
     if (_uploading) return;
     emit(BookingDetailsLoading());
+    if (kDebugMode) {
+      debugPrint(
+        '[PaymentReceipt] load bookingId=$bookingId fallbackPropertyId=${fallbackBooking?.propertyId} fallbackAmount=${fallbackBooking?.financialSnapshot.grossAmount} fallbackCheckIn=${fallbackBooking?.checkInDate} fallbackCheckOut=${fallbackBooking?.checkOutDate}',
+      );
+    }
+    if (fallbackBooking != null) {
+      emit(
+        BookingDetailsLoaded(
+          fallbackBooking,
+          propertyLoading: fallbackBooking.propertyId.isNotEmpty,
+        ),
+      );
+    }
     try {
-      final booking = await _repository.getBookingDetails(bookingId);
-      if (!isClosed) emit(BookingDetailsLoaded(booking));
+      var booking = await _repository.getBookingDetails(bookingId);
+      if (kDebugMode) {
+        debugPrint(
+          '[PaymentReceipt] detail bookingId=${booking.id} propertyId=${booking.propertyId} amount=${booking.financialSnapshot.grossAmount} checkIn=${booking.checkInDate} checkOut=${booking.checkOutDate}',
+        );
+      }
+      if (fallbackBooking != null) {
+        booking = booking.withFallbackPaymentDetails(fallbackBooking);
+      }
+      if (isClosed) return;
+      await _loadPropertyForBooking(booking, booking.propertyId);
     } catch (error) {
-      if (!isClosed) emit(BookingDetailsFailure(error));
+      if (isClosed) return;
+      if (fallbackBooking != null) {
+        await _loadPropertyForBooking(
+          fallbackBooking,
+          fallbackBooking.propertyId,
+        );
+      } else {
+        emit(BookingDetailsFailure(error));
+      }
+    }
+  }
+
+  Future<void> _loadPropertyForBooking(
+    BookingDetails booking,
+    String propertyId,
+  ) async {
+    if (propertyId.isEmpty) {
+      emit(BookingDetailsLoaded(booking));
+      return;
+    }
+    emit(BookingDetailsLoaded(booking, propertyLoading: true));
+    try {
+      final property = await _repository.getProperty(propertyId);
+      if (!isClosed) {
+        if (kDebugMode) {
+          debugPrint(
+            '[PaymentReceipt] propertyId=$propertyId title=${property.title} hasImage=${property.coverImageUrl?.isNotEmpty == true}',
+          );
+        }
+        emit(BookingDetailsLoaded(booking, propertyDetails: property));
+      }
+    } catch (error) {
+      if (!isClosed) {
+        emit(BookingDetailsLoaded(booking, propertyError: error));
+      }
     }
   }
 
@@ -439,7 +507,8 @@ class BookingDetailsCubit extends Cubit<BookingDetailsState> {
         },
       );
       try {
-        final refreshed = await _repository.getBookingDetails(bookingId);
+        final refreshed = (await _repository.getBookingDetails(bookingId))
+            .withFallbackPaymentDetails(current.booking);
         if (!isClosed) {
           emit(
             BookingDetailsLoaded(

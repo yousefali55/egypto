@@ -2,7 +2,7 @@ import 'package:egypto/core/navigation/cubit/floating_bottom_nav_bar_cubit.dart'
 import 'package:egypto/core/navigation/floating_bottom_nav_bar.dart';
 import 'package:egypto/core/widgets/egypto_loading.dart';
 import 'package:egypto/features/admin/presentation/screens/admin_home_screen.dart';
-import 'package:egypto/features/explore/screens/explore_screen.dart';
+import 'package:egypto/features/bookings/presentation/screens/guest_bookings_screen.dart';
 import 'package:egypto/features/home/presentaion/home_screen.dart';
 import 'package:egypto/features/messages/screens/messages_screen.dart';
 import 'package:egypto/features/my_account/screens/my_account_screen.dart';
@@ -16,7 +16,9 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 class MainNavigationScreen extends StatefulWidget {
-  const MainNavigationScreen({super.key});
+  const MainNavigationScreen({super.key, this.initialIndex = 0});
+
+  final int initialIndex;
 
   @override
   State<MainNavigationScreen> createState() => _MainNavigationScreenState();
@@ -45,7 +47,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      create: (_) => FloatingBottomNavBarCubit(),
+      create: (_) =>
+          FloatingBottomNavBarCubit(initialIndex: widget.initialIndex),
       child: BlocBuilder<FloatingBottomNavBarCubit, int>(
         builder: (context, currentIndex) {
           if (_profile?.isAdmin == true) {
@@ -58,16 +61,15 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           final screens = <Widget>[
             HomeScreen(profile: _profile, onProfileChanged: _onProfileChanged),
             const MessagesScreen(),
-            const ExploreScreen(),
-            MyAccountScreen(
-              isActive: currentIndex == 3 || !_roleResolved,
-              onProfileChanged: _onProfileChanged,
-            ),
-            if (isHost)
+            if (isHost) ...[
+              MyAccountScreen(
+                isActive: currentIndex == 2 || !_roleResolved,
+                onProfileChanged: _onProfileChanged,
+              ),
               AddPropertyScreen(
                 profile: _profile!,
                 onSubmitted: () {
-                  context.read<FloatingBottomNavBarCubit>().changeindex(3);
+                  context.read<FloatingBottomNavBarCubit>().changeindex(2);
                   Navigator.of(context).push<void>(
                     MaterialPageRoute<void>(
                       builder: (_) => const HostPropertiesScreen(),
@@ -75,9 +77,21 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                   );
                 },
               ),
+            ] else ...[
+              GuestBookingsScreen(
+                profile: _profile,
+                onProfileChanged: _onProfileChanged,
+              ),
+              MyAccountScreen(
+                isActive: currentIndex == 3 || !_roleResolved,
+                onProfileChanged: _onProfileChanged,
+              ),
+            ],
           ];
 
-          final safeIndex = currentIndex < screens.length ? currentIndex : 3;
+          final safeIndex = currentIndex < screens.length
+              ? currentIndex
+              : (isHost ? 2 : 3);
 
           return EgyptoLoadingOverlay(
             isLoading: !_roleResolved,
@@ -106,19 +120,25 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                             icon: SvgPicture.asset('assets/svgs/messages.svg'),
                             label: S.of(context).messages,
                           ),
-                          FloatingBottomNavItem(
-                            icon: SvgPicture.asset('assets/svgs/explore.svg'),
-                            label: S.of(context).explore,
-                          ),
-                          FloatingBottomNavItem(
-                            icon: SvgPicture.asset('assets/svgs/home.svg'),
-                            label: S.of(context).MyAccount,
-                          ),
-                          if (isHost)
+                          if (isHost) ...[
+                            FloatingBottomNavItem(
+                              icon: SvgPicture.asset('assets/svgs/home.svg'),
+                              label: S.of(context).MyAccount,
+                            ),
                             FloatingBottomNavItem(
                               icon: const Icon(Icons.add_home_rounded),
                               label: S.of(context).addPropertyTitle,
                             ),
+                          ] else ...[
+                            FloatingBottomNavItem(
+                              icon: const Icon(Icons.bookmark_border_rounded),
+                              label: S.of(context).guestBookingsTitle,
+                            ),
+                            FloatingBottomNavItem(
+                              icon: SvgPicture.asset('assets/svgs/home.svg'),
+                              label: S.of(context).MyAccount,
+                            ),
+                          ],
                         ],
                       ),
                     ),

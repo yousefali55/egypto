@@ -18,12 +18,14 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   late _FakeLocationRepository locationRepository;
+  late _EmptyHomePropertiesRepo propertiesRepository;
 
   setUp(() async {
     await getIt.reset();
     locationRepository = _FakeLocationRepository();
+    propertiesRepository = _EmptyHomePropertiesRepo();
     getIt.registerFactory<HomePropertiesCubit>(
-      () => HomePropertiesCubit(_EmptyHomePropertiesRepo()),
+      () => HomePropertiesCubit(propertiesRepository),
     );
     getIt.registerFactory<LocationCubit>(
       () => LocationCubit(locationRepository),
@@ -110,6 +112,50 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets('property cards have no favorite action and remain tappable', (
+    tester,
+  ) async {
+    propertiesRepository.items = const [
+      SearchProperty(
+        id: 'property-1',
+        title: 'Port Said flat',
+        nightlyPrice: 100,
+        city: 'Port Said',
+        coverImageUrl: null,
+      ),
+    ];
+    await tester.pumpWidget(
+      ScreenUtilInit(
+        designSize: const Size(390, 844),
+        builder: (context, child) => MaterialApp(
+          locale: const Locale('en'),
+          theme: AppTheme.lightTheme,
+          localizationsDelegates: const [
+            S.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: S.delegate.supportedLocales,
+          home: const HomeScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Port Said flat'), findsOneWidget);
+    expect(find.byIcon(Icons.favorite_border), findsNothing);
+    expect(find.byIcon(Icons.favorite_rounded), findsNothing);
+    final title = find.text('Port Said flat');
+    final cardTap = find.ancestor(of: title, matching: find.byType(InkWell));
+    expect(
+      tester
+          .widgetList<InkWell>(cardTap)
+          .any((inkWell) => inkWell.onTap != null),
+      isTrue,
+    );
+  });
 }
 
 class _FakeLocationRepository implements LocationRepository {
@@ -148,13 +194,15 @@ class _FakeLocationRepository implements LocationRepository {
 class _EmptyHomePropertiesRepo extends HomePropertiesRepo {
   _EmptyHomePropertiesRepo() : super(ApiService(Dio()));
 
+  List<SearchProperty> items = const [];
+
   @override
   Future<SearchPropertiesPage> searchProperties({
     SearchPropertiesFilters filters = const SearchPropertiesFilters(),
     int pageNumber = 1,
     int pageSize = 20,
   }) async => SearchPropertiesPage(
-    items: const [],
+    items: items,
     pageNumber: pageNumber,
     totalPages: 1,
     totalCount: 0,

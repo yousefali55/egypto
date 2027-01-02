@@ -12,7 +12,9 @@ import 'package:egypto/features/bookings/data/models/property_details.dart';
 import 'package:egypto/features/bookings/data/repository/booking_repository.dart';
 import 'package:egypto/features/bookings/presentation/cubit/guest_booking_cubit.dart';
 import 'package:egypto/features/bookings/presentation/screens/property_details_screen.dart';
+import 'package:egypto/features/bookings/presentation/screens/property_location_map_viewer.dart';
 import 'package:egypto/features/home/data/models/search_properties_page.dart';
+import 'package:egypto/features/location/data/models/location_place.dart';
 import 'package:egypto/features/my_account/data/models/user_profile_model.dart';
 import 'package:egypto/generated/l10n.dart';
 import 'package:flutter/material.dart';
@@ -32,6 +34,40 @@ void main() {
   });
 
   tearDown(() async => getIt.reset());
+
+  test(
+    'property details model maps API location, capacity, and Host fields',
+    () {
+      final property = PropertyDetails.fromJson({
+        'id': 'property-1',
+        'title': 'Property from API',
+        'description': 'Description from API',
+        'guests': 4,
+        'rooms': 2,
+        'beds': 3,
+        'bathrooms': 1,
+        'location': {
+          'governorate': 'Port Said',
+          'city': 'Port Said',
+          'address': 'El Bahr Street',
+          'latitude': 29.9792,
+          'longitude': 31.1342,
+        },
+        'host': {'firstName': 'Mona', 'lastName': 'Ali'},
+      });
+
+      expect(property.governorate, 'Port Said');
+      expect(property.city, 'Port Said');
+      expect(property.guests, 4);
+      expect(property.rooms, 2);
+      expect(property.beds, 3);
+      expect(property.bathrooms, 1);
+      expect(property.latitude, 29.9792);
+      expect(property.longitude, 31.1342);
+      expect(property.hostFirstName, 'Mona');
+      expect(property.hostLastName, 'Ali');
+    },
+  );
 
   testWidgets('booking request shows a blocking loading state', (tester) async {
     repository.createCompleter = Completer<BookingDetails>();
@@ -61,23 +97,26 @@ void main() {
     expect(find.byType(EgyptoLoadingOverlay), findsNothing);
   });
 
-  testWidgets(
-    'new booking confirmation offers payment instead of host review',
-    (tester) async {
-      await tester.pumpWidget(_app());
-      await tester.pumpAndSettle();
+  testWidgets('successful booking opens the dedicated payment screen', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
 
-      await cubit.createBooking(
-        propertyId: 'property-1',
-        checkInDate: DateTime(2026, 11, 10),
-        checkOutDate: DateTime(2026, 11, 15),
-      );
-      await tester.pumpAndSettle();
+    await cubit.createBooking(
+      propertyId: 'property-1',
+      checkInDate: DateTime(2026, 11, 10),
+      checkOutDate: DateTime(2026, 11, 15),
+    );
+    await tester.pumpAndSettle();
 
-      expect(find.text('إتمام الدفع'), findsOneWidget);
-      expect(find.text('حجزك بانتظار قرار المضيف.'), findsNothing);
-    },
-  );
+    expect(find.text('الدفع عبر إنستاباي'), findsOneWidget);
+    expect(
+      find.text('أكمل الدفع عبر إنستاباي، ثم عُد إلى هنا لرفع الإيصال.'),
+      findsOneWidget,
+    );
+    expect(find.text('حجزك بانتظار قرار المضيف.'), findsNothing);
+  });
 
   testWidgets('DatesUnavailable 409 uses the Arabic booking message', (
     tester,
@@ -163,15 +202,21 @@ void main() {
   ) async {
     repository.propertyImages = const [
       PropertyDetailsImage(
-        id: 'first',
-        url: '/api/v1/media/properties/property-1/first.jpg',
-        displayOrder: 0,
-        isCover: true,
-      ),
-      PropertyDetailsImage(
         id: 'second',
         url: '/api/v1/media/properties/property-1/second.jpg',
         displayOrder: 1,
+        isCover: true,
+      ),
+      PropertyDetailsImage(
+        id: 'first',
+        url: '/api/v1/media/properties/property-1/first.jpg',
+        displayOrder: 0,
+        isCover: false,
+      ),
+      PropertyDetailsImage(
+        id: 'third',
+        url: '/api/v1/media/properties/property-1/third.jpg',
+        displayOrder: 2,
         isCover: false,
       ),
     ];
@@ -181,18 +226,159 @@ void main() {
     final gallery = find.byType(PageView).first;
     final pageView = tester.widget<PageView>(gallery);
     expect(pageView.scrollDirection, Axis.horizontal);
+    expect(find.text('2 / 3'), findsOneWidget);
+    expect(_galleryImageUrl(tester, 1), endsWith('/second.jpg'));
 
-    final children = pageView.childrenDelegate as SliverChildListDelegate;
-    final networkImages = children.children
-        .whereType<Image>()
-        .map((image) => image.image)
-        .whereType<NetworkImage>()
-        .map((image) => image.url)
-        .toList();
-    expect(networkImages, [
-      'https://api.egyptoasset.com/api/v1/media/properties/property-1/first.jpg',
-      'https://api.egyptoasset.com/api/v1/media/properties/property-1/second.jpg',
-    ]);
+    await tester.drag(gallery, const Offset(600, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('3 / 3'), findsOneWidget);
+    expect(_galleryImageUrl(tester, 2), endsWith('/third.jpg'));
+
+    await tester.drag(gallery, const Offset(-1200, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('1 / 3'), findsOneWidget);
+    expect(_galleryImageUrl(tester, 0), endsWith('/first.jpg'));
+
+    await tester.tap(gallery);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('إغلاق عارض الصور'), findsOneWidget);
+    await tester.tap(find.byTooltip('إغلاق عارض الصور'));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets(
+    'property details render API values and map opens exact location',
+    (tester) async {
+      repository.propertyDetails = const PropertyDetails(
+        id: 'property-1',
+        title: 'Port Said family home',
+        description: 'Quiet home close to the waterfront.',
+        governorate: 'Port Said',
+        city: 'Port Said',
+        address: 'El Bahr Street',
+        guests: 4,
+        rooms: 2,
+        beds: 3,
+        bathrooms: 1,
+        latitude: 29.9792,
+        longitude: 31.1342,
+        hostFirstName: 'Mona',
+        hostLastName: 'Ali',
+      );
+      LocationCoordinates? displayedLocation;
+
+      await tester.pumpWidget(
+        _app(
+          propertyMapBuilder:
+              ({required location, required onMapReady, required onMapError}) {
+                displayedLocation = location;
+                return _MapReadyFake(onMapReady: onMapReady);
+              },
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Port Said family home'), findsOneWidget);
+      expect(find.text('Quiet home close to the waterfront.'), findsOneWidget);
+      expect(find.text('4 الضيوف'), findsOneWidget);
+      expect(find.text('2 الغرف'), findsOneWidget);
+      expect(find.text('3 الأسرّة'), findsOneWidget);
+      expect(find.text('1 الحمامات'), findsOneWidget);
+      expect(find.text('Port Said · El Bahr Street'), findsOneWidget);
+      expect(find.text('Port Said · Port Said · El Bahr Street'), findsNothing);
+
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('property-location-map-card')),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('property-location-map-card')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('property-location-map-card')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(displayedLocation?.latitude, 29.9792);
+      expect(displayedLocation?.longitude, 31.1342);
+      expect(find.text('Map view test double'), findsOneWidget);
+
+      Navigator.of(tester.element(find.text('Map view test double'))).pop();
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('المُضيف'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Mona Ali'), findsOneWidget);
+    },
+  );
+
+  testWidgets('property details support English left-to-right layout', (
+    tester,
+  ) async {
+    repository.propertyDetails = const PropertyDetails(
+      id: 'property-1',
+      title: 'Cairo apartment',
+      description: 'A comfortable place to stay.',
+      governorate: 'Cairo',
+      guests: 2,
+      rooms: 1,
+      beds: 1,
+      bathrooms: 1,
+      hostFirstName: 'Sam',
+      hostLastName: 'Host',
+    );
+    await tester.pumpWidget(_app(locale: const Locale('en')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Cairo apartment'), findsOneWidget);
+    expect(find.text('A comfortable place to stay.'), findsOneWidget);
+    expect(find.text('2 Guests'), findsOneWidget);
+    expect(
+      Directionality.of(tester.element(find.text('Cairo apartment'))),
+      TextDirection.ltr,
+    );
+    expect(find.byIcon(Icons.favorite_border), findsNothing);
+    expect(find.byIcon(Icons.favorite_rounded), findsNothing);
+
+    await tester.scrollUntilVisible(
+      find.text('Host'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Sam Host'), findsOneWidget);
+  });
+
+  testWidgets('property map is unavailable when API coordinates are missing', (
+    tester,
+  ) async {
+    repository.propertyDetails = const PropertyDetails(
+      id: 'property-1',
+      title: 'Property without coordinates',
+    );
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('property-location-map-card')),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('property-location-map-card')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('موقع العقار على الخريطة غير متاح.'), findsOneWidget);
+    final card = tester.widget<Card>(
+      find.byKey(const ValueKey('property-location-map-card')),
+    );
+    final inkWell = tester.widget<InkWell>(
+      find.descendant(of: find.byWidget(card), matching: find.byType(InkWell)),
+    );
+    expect(inkWell.onTap, isNull);
   });
 
   testWidgets(
@@ -281,11 +467,15 @@ void main() {
   );
 }
 
-Widget _app({UserProfileModel? profile}) => ScreenUtilInit(
+Widget _app({
+  UserProfileModel? profile,
+  PropertyDetailsMapBuilder? propertyMapBuilder,
+  Locale locale = const Locale('ar'),
+}) => ScreenUtilInit(
   designSize: const Size(390, 844),
   builder: (context, child) => MaterialApp(
     navigatorObservers: [appRouteObserver],
-    locale: const Locale('ar'),
+    locale: locale,
     theme: AppTheme.lightTheme,
     localizationsDelegates: const [
       S.delegate,
@@ -311,6 +501,7 @@ Widget _app({UserProfileModel? profile}) => ScreenUtilInit(
             identityVerificationStatus: 'Verified',
           ),
       onProfileChanged: (_) {},
+      propertyMapBuilder: propertyMapBuilder,
     ),
   ),
 );
@@ -327,9 +518,11 @@ class _BookingRepository extends BookingRepository {
   String? propertyHostId;
   int createCalls = 0;
   List<PropertyDetailsImage> propertyImages = const [];
+  PropertyDetails? propertyDetails;
 
   @override
   Future<PropertyDetails> getProperty(String propertyId) async =>
+      propertyDetails ??
       PropertyDetails(
         id: 'property-1',
         title: 'Waterfront apartment',
@@ -368,6 +561,39 @@ class _BookingRepository extends BookingRepository {
     if (error != null) throw error;
     return _booking();
   }
+}
+
+String _galleryImageUrl(WidgetTester tester, int index) {
+  final image = tester.widget<Image>(
+    find.descendant(
+      of: find.byKey(ValueKey('property-image-$index')),
+      matching: find.byType(Image),
+    ),
+  );
+  return (image.image as NetworkImage).url;
+}
+
+class _MapReadyFake extends StatefulWidget {
+  const _MapReadyFake({required this.onMapReady});
+
+  final VoidCallback onMapReady;
+
+  @override
+  State<_MapReadyFake> createState() => _MapReadyFakeState();
+}
+
+class _MapReadyFakeState extends State<_MapReadyFake> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.onMapReady();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      const Center(child: Text('Map view test double'));
 }
 
 BookingDetails _booking() => const BookingDetails(

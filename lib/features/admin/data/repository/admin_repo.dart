@@ -187,10 +187,12 @@ class AdminRepo {
     ConfirmReceiptRequest request,
   ) => _runAction(() => _apiService.approveAdminPayment(bookingId, request));
 
-  Future<Object?> rejectPayment(
-    String bookingId,
-    RejectReceiptRequest request,
-  ) => _runAction(() => _apiService.rejectAdminPayment(bookingId, request));
+  Future<Object?> rejectPayment(String bookingId, String reason) => _runAction(
+    () => _apiService.rejectAdminPayment(
+      bookingId,
+      RejectReceiptRequest(reason: reason.trim()),
+    ),
+  );
 
   Future<Object?> acceptManualReview(
     String bookingId,

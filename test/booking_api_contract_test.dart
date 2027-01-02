@@ -16,6 +16,7 @@ void main() {
   const propertyId = 'b2222222-2222-2222-2222-222222222222';
   final requests = <RequestOptions>[];
   final requestBodies = <Uint8List>[];
+  final responseStatuses = <int>[];
   var responseStatus = 200;
   Object? responseBody;
   late ApiService service;
@@ -23,6 +24,7 @@ void main() {
   setUp(() {
     requests.clear();
     requestBodies.clear();
+    responseStatuses.clear();
     responseStatus = 200;
     responseBody = null;
     final dio = Dio(BaseOptions(baseUrl: 'https://test.invalid/api/v1/'))
@@ -32,14 +34,13 @@ void main() {
           'bookings' when options.method == 'POST' => {
             'bookingId': bookingId,
             'propertyId': propertyId,
-            'status': 'AwaitingPayment',
             'checkInDate': '2026-11-10',
             'checkOutDate': '2026-11-15',
-            'grossAmount': 750.0,
+            'grossAmount': 500.0,
             'paymentMethod': 'Instapay',
-            'instapayUsername': 'egypto',
+            'instapayUsername': 'https://ipn.eg/S/yousefali55/instapay/5i01XT',
             'paymentWindowExpiresAt': '2026-10-26T10:00:00Z',
-            'qrCodeUrl': null,
+            'qrCodeUrl': 'https://ipn.eg/S/yousefali55/instapay/5i01XT',
           },
           'bookings' => _page(
             items: [
@@ -111,9 +112,16 @@ void main() {
           },
           _ => <String, dynamic>{},
         };
+        final status =
+            options.method == 'POST' &&
+                options.path == 'bookings' &&
+                responseStatus == 200
+            ? 201
+            : responseStatus;
+        responseStatuses.add(status);
         return ResponseBody.fromString(
           jsonEncode(responseBody ?? response),
-          responseStatus,
+          status,
           headers: {
             Headers.contentTypeHeader: [Headers.jsonContentType],
           },
@@ -145,13 +153,25 @@ void main() {
       (requests.first.data as Map).keys,
       unorderedEquals(['propertyId', 'checkInDate', 'checkOutDate']),
     );
-    expect(booking.financialSnapshot.grossAmount, 750);
-    expect(booking.financialSnapshot.serviceFee, 75);
-    expect(booking.status, 'AwaitingPayment');
+    expect(booking.id, bookingId);
+    expect(booking.propertyId, propertyId);
+    expect(booking.checkInDate, DateTime(2026, 11, 10));
+    expect(booking.checkOutDate, DateTime(2026, 11, 15));
+    expect(booking.financialSnapshot.grossAmount, 500);
+    expect(booking.financialSnapshot.serviceFee, isNull);
+    expect(booking.status, isNull);
     expect(booking.expiresAt, DateTime.parse('2026-10-26T10:00:00Z'));
-    expect(booking.paymentStatus, 'Held');
-    expect(requests[1].method, 'GET');
-    expect(requests[1].path, 'bookings/$bookingId');
+    expect(booking.paymentMethod, 'Instapay');
+    expect(
+      booking.instapayUsername,
+      'https://ipn.eg/S/yousefali55/instapay/5i01XT',
+    );
+    expect(booking.qrCodeUrl, 'https://ipn.eg/S/yousefali55/instapay/5i01XT');
+    expect(requests, hasLength(1));
+    expect(requests.single.method, 'POST');
+    expect(requests.single.path, 'bookings');
+    expect(requests.single.responseType, ResponseType.json);
+    expect(responseStatuses, [201]);
   });
 
   test('create booking preserves DatesUnavailable 409 details', () async {

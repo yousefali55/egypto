@@ -20,10 +20,14 @@ class CreateBookingResponse {
   const CreateBookingResponse({
     required this.bookingId,
     required this.propertyId,
-    required this.checkInDate,
-    required this.checkOutDate,
-    required this.status,
-    required this.hostDecisionDeadline,
+    this.checkInDate,
+    this.checkOutDate,
+    this.status,
+    this.hostDecisionDeadline,
+    this.grossAmount,
+    this.paymentMethod,
+    this.instapayUsername,
+    this.qrCodeUrl,
     this.paymentWindowExpiresAt,
   });
 
@@ -31,8 +35,12 @@ class CreateBookingResponse {
   final String propertyId;
   final DateTime? checkInDate;
   final DateTime? checkOutDate;
-  final String status;
+  final String? status;
   final DateTime? hostDecisionDeadline;
+  final double? grossAmount;
+  final String? paymentMethod;
+  final String? instapayUsername;
+  final String? qrCodeUrl;
   final DateTime? paymentWindowExpiresAt;
 
   factory CreateBookingResponse.fromJson(Map<String, dynamic> json) =>
@@ -41,8 +49,12 @@ class CreateBookingResponse {
         propertyId: _asString(json['propertyId']),
         checkInDate: _asDate(json['checkInDate']),
         checkOutDate: _asDate(json['checkOutDate']),
-        status: _asString(json['status']),
+        status: _nullableString(json['status']),
         hostDecisionDeadline: _asDateTime(json['hostDecisionDeadline']),
+        grossAmount: _asDouble(json['grossAmount']),
+        paymentMethod: _nullableString(json['paymentMethod']),
+        instapayUsername: _nullableString(json['instapayUsername']),
+        qrCodeUrl: _nullableString(json['qrCodeUrl']),
         paymentWindowExpiresAt: _asDateTime(
           json['paymentWindowExpiresAt'] ?? json['expiresAt'],
         ),
@@ -197,6 +209,9 @@ class BookingDetails {
     this.paymentReceiptUrl,
     this.resubmissionAllowed,
     this.instapayLink,
+    this.paymentMethod,
+    this.instapayUsername,
+    this.qrCodeUrl,
   });
 
   final String id;
@@ -220,6 +235,9 @@ class BookingDetails {
   final String? paymentReceiptUrl;
   final bool? resubmissionAllowed;
   final String? instapayLink;
+  final String? paymentMethod;
+  final String? instapayUsername;
+  final String? qrCodeUrl;
 
   factory BookingDetails.fromJson(Map<String, dynamic> json) {
     final property = _asMap(json['property']);
@@ -273,8 +291,74 @@ class BookingDetails {
           _asBool(json['paymentResubmissionAllowed']) ??
           _asBool(json['resubmissionAllowed']),
       instapayLink: _nullableString(json['instapayLink']),
+      paymentMethod: _nullableString(json['paymentMethod']),
+      instapayUsername: _nullableString(json['instapayUsername']),
+      qrCodeUrl: _nullableString(json['qrCodeUrl']),
     );
   }
+
+  BookingDetails withFallbackPaymentDetails(
+    BookingDetails fallback,
+  ) => BookingDetails(
+    id: id,
+    propertyId: propertyId.isNotEmpty ? propertyId : fallback.propertyId,
+    propertyTitle: propertyTitle.isNotEmpty
+        ? propertyTitle
+        : fallback.propertyTitle,
+    coverImageUrl: coverImageUrl ?? fallback.coverImageUrl,
+    propertyAddress: propertyAddress ?? fallback.propertyAddress,
+    checkInDate: checkInDate ?? fallback.checkInDate,
+    checkOutDate: checkOutDate ?? fallback.checkOutDate,
+    status: status ?? fallback.status,
+    financialSnapshot: financialSnapshot.grossAmount == null
+        ? fallback.financialSnapshot
+        : financialSnapshot,
+    paymentStatus: paymentStatus ?? fallback.paymentStatus,
+    createdAt: createdAt ?? fallback.createdAt,
+    expiresAt: expiresAt ?? fallback.expiresAt,
+    decidedAt: decidedAt ?? fallback.decidedAt,
+    paymentReceiptSubmitted:
+        paymentReceiptSubmitted ?? fallback.paymentReceiptSubmitted,
+    paymentReceiptStatus: paymentReceiptStatus ?? fallback.paymentReceiptStatus,
+    rejectionReason: rejectionReason ?? fallback.rejectionReason,
+    paymentRejectionReason:
+        paymentRejectionReason ?? fallback.paymentRejectionReason,
+    receiptAttempts: receiptAttempts ?? fallback.receiptAttempts,
+    paymentReceiptUrl: paymentReceiptUrl ?? fallback.paymentReceiptUrl,
+    resubmissionAllowed: resubmissionAllowed ?? fallback.resubmissionAllowed,
+    instapayLink: instapayLink ?? fallback.instapayLink,
+    paymentMethod: paymentMethod ?? fallback.paymentMethod,
+    instapayUsername: instapayUsername ?? fallback.instapayUsername,
+    qrCodeUrl: qrCodeUrl ?? fallback.qrCodeUrl,
+  );
+
+  BookingDetails withFallbackPropertyTitle(String fallbackTitle) =>
+      BookingDetails(
+        id: id,
+        propertyId: propertyId,
+        propertyTitle: propertyTitle.isNotEmpty ? propertyTitle : fallbackTitle,
+        coverImageUrl: coverImageUrl,
+        propertyAddress: propertyAddress,
+        checkInDate: checkInDate,
+        checkOutDate: checkOutDate,
+        status: status,
+        financialSnapshot: financialSnapshot,
+        paymentStatus: paymentStatus,
+        createdAt: createdAt,
+        expiresAt: expiresAt,
+        decidedAt: decidedAt,
+        paymentReceiptSubmitted: paymentReceiptSubmitted,
+        paymentReceiptStatus: paymentReceiptStatus,
+        rejectionReason: rejectionReason,
+        paymentRejectionReason: paymentRejectionReason,
+        receiptAttempts: receiptAttempts,
+        paymentReceiptUrl: paymentReceiptUrl,
+        resubmissionAllowed: resubmissionAllowed,
+        instapayLink: instapayLink,
+        paymentMethod: paymentMethod,
+        instapayUsername: instapayUsername,
+        qrCodeUrl: qrCodeUrl,
+      );
 
   BookingDetails withFallbackPaymentWindowExpiry(DateTime? expiry) {
     if (expiresAt != null || expiry == null) return this;
@@ -300,8 +384,29 @@ class BookingDetails {
       paymentReceiptUrl: paymentReceiptUrl,
       resubmissionAllowed: resubmissionAllowed,
       instapayLink: instapayLink,
+      paymentMethod: paymentMethod,
+      instapayUsername: instapayUsername,
+      qrCodeUrl: qrCodeUrl,
     );
   }
+}
+
+extension CreateBookingResponseBooking on CreateBookingResponse {
+  BookingDetails toBookingDetails({String propertyTitle = ''}) =>
+      BookingDetails(
+        id: bookingId,
+        propertyId: propertyId,
+        propertyTitle: propertyTitle,
+        checkInDate: checkInDate,
+        checkOutDate: checkOutDate,
+        status: status,
+        financialSnapshot: BookingFinancialSnapshot(grossAmount: grossAmount),
+        expiresAt: paymentWindowExpiresAt,
+        instapayLink: instapayUsername,
+        paymentMethod: paymentMethod,
+        instapayUsername: instapayUsername,
+        qrCodeUrl: qrCodeUrl,
+      );
 }
 
 class BookingPage {
@@ -517,14 +622,14 @@ String dateOnly(DateTime value) {
 }
 
 bool isPaymentReceiptUploadEligible(BookingDetails booking, {DateTime? now}) {
-  if (booking.status?.trim().toLowerCase() != 'awaitingpayment' ||
-      booking.resubmissionAllowed == false ||
-      (booking.receiptAttempts != null && booking.receiptAttempts! >= 2) ||
-      isPaymentReceiptAwaitingReview(booking) ||
-      isPaymentWindowExpired(booking, now: now)) {
+  if (isPaymentReceiptAwaitingReview(booking)) {
     return false;
   }
-  return true;
+  final status = booking.status?.trim().toLowerCase();
+  final receiptStatus = booking.paymentReceiptStatus?.trim().toLowerCase();
+  return status == 'awaitingpayment' ||
+      receiptStatus == 'rejected' ||
+      booking.paymentRejectionReason?.trim().isNotEmpty == true;
 }
 
 bool isPaymentReceiptAwaitingReview(BookingDetails booking) {

@@ -1316,6 +1316,76 @@ class S {
     );
   }
 
+  /// `Complete the payment through InstaPay, then return here to upload your receipt.`
+  String get paymentRequiredThroughInstapay {
+    return Intl.message(
+      'Complete the payment through InstaPay, then return here to upload your receipt.',
+      name: 'paymentRequiredThroughInstapay',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Pay with InstaPay`
+  String get payWithInstapay {
+    return Intl.message(
+      'Pay with InstaPay',
+      name: 'payWithInstapay',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The server did not provide a valid InstaPay payment URL.`
+  String get paymentLinkUnavailable {
+    return Intl.message(
+      'The server did not provide a valid InstaPay payment URL.',
+      name: 'paymentLinkUnavailable',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Could not open InstaPay. Please try again.`
+  String get paymentLinkOpenError {
+    return Intl.message(
+      'Could not open InstaPay. Please try again.',
+      name: 'paymentLinkOpenError',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Time remaining`
+  String get paymentTimeRemaining {
+    return Intl.message(
+      'Time remaining',
+      name: 'paymentTimeRemaining',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `I've paid, upload receipt`
+  String get paidUploadReceipt {
+    return Intl.message(
+      'I\'ve paid, upload receipt',
+      name: 'paidUploadReceipt',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Opening InstaPay does not confirm that your payment was completed.`
+  String get externalPaymentDoesNotConfirm {
+    return Intl.message(
+      'Opening InstaPay does not confirm that your payment was completed.',
+      name: 'externalPaymentDoesNotConfirm',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Complete payment`
   String get completePayment {
     return Intl.message(
@@ -1603,6 +1673,46 @@ class S {
     );
   }
 
+  /// `Sign in to view your bookings`
+  String get bookingsLoginRequiredTitle {
+    return Intl.message(
+      'Sign in to view your bookings',
+      name: 'bookingsLoginRequiredTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Sign in to view and manage your bookings.`
+  String get bookingsLoginRequiredDescription {
+    return Intl.message(
+      'Sign in to view and manage your bookings.',
+      name: 'bookingsLoginRequiredDescription',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `No bookings yet`
+  String get bookingsEmptyTitle {
+    return Intl.message(
+      'No bookings yet',
+      name: 'bookingsEmptyTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Your bookings will appear here once you make your first reservation.`
+  String get bookingsEmptyDescription {
+    return Intl.message(
+      'Your bookings will appear here once you make your first reservation.',
+      name: 'bookingsEmptyDescription',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Guest bookings are not available for this account.`
   String get guestBookingsUnauthorized {
     return Intl.message(
@@ -1753,6 +1863,26 @@ class S {
     );
   }
 
+  /// `Your payment receipt was rejected. You can upload a new receipt during the available resubmission window.`
+  String get paymentReceiptRejectedResubmitMessage {
+    return Intl.message(
+      'Your payment receipt was rejected. You can upload a new receipt during the available resubmission window.',
+      name: 'paymentReceiptRejectedResubmitMessage',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Upload New Payment Receipt`
+  String get paymentReceiptUploadReplacement {
+    return Intl.message(
+      'Upload New Payment Receipt',
+      name: 'paymentReceiptUploadReplacement',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Booking rejection reason`
   String get bookingRejectionReason {
     return Intl.message(
@@ -1768,6 +1898,16 @@ class S {
     return Intl.message(
       'The receipt was submitted, but the booking status could not be refreshed. Reopen this booking to check its status.',
       name: 'paymentReceiptStatusRefreshError',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The 30-minute resubmission window for this receipt has expired. Please refresh the booking and check its latest status.`
+  String get paymentReceiptResubmissionWindowExpired {
+    return Intl.message(
+      'The 30-minute resubmission window for this receipt has expired. Please refresh the booking and check its latest status.',
+      name: 'paymentReceiptResubmissionWindowExpired',
       desc: '',
       args: [],
     );
@@ -1806,6 +1946,11 @@ class S {
   /// `Guest`
   String get guestNameLabel {
     return Intl.message('Guest', name: 'guestNameLabel', desc: '', args: []);
+  }
+
+  /// `Host`
+  String get hostNameLabel {
+    return Intl.message('Host', name: 'hostNameLabel', desc: '', args: []);
   }
 
   /// `Accept booking request?`
@@ -1881,6 +2026,26 @@ class S {
   /// `Messages`
   String get messages {
     return Intl.message('Messages', name: 'messages', desc: '', args: []);
+  }
+
+  /// `Coming Soon to Egypto!`
+  String get messagesComingSoonTitle {
+    return Intl.message(
+      'Coming Soon to Egypto!',
+      name: 'messagesComingSoonTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `We're preparing a better way for guests and hosts to connect. Stay tuned!`
+  String get messagesComingSoonDescription {
+    return Intl.message(
+      "We're preparing a better way for guests and hosts to connect. Stay tuned!",
+      name: 'messagesComingSoonDescription',
+      desc: '',
+      args: [],
+    );
   }
 
   /// `Explore`
@@ -2848,6 +3013,36 @@ class S {
     );
   }
 
+  /// `About your property`
+  String get propertyBasicsSection {
+    return Intl.message(
+      'About your property',
+      name: 'propertyBasicsSection',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Capacity and price`
+  String get propertyCapacityAndPricingSection {
+    return Intl.message(
+      'Capacity and price',
+      name: 'propertyCapacityAndPricingSection',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Location`
+  String get propertyLocationSection {
+    return Intl.message(
+      'Location',
+      name: 'propertyLocationSection',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Property title`
   String get propertyTitleLabel {
     return Intl.message(
@@ -2858,11 +3053,51 @@ class S {
     );
   }
 
+  /// `Choose a clear name for your property.`
+  String get propertyTitleHint {
+    return Intl.message(
+      'Choose a clear name for your property.',
+      name: 'propertyTitleHint',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Enter a property title.`
+  String get propertyTitleRequired {
+    return Intl.message(
+      'Enter a property title.',
+      name: 'propertyTitleRequired',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Description`
   String get propertyDescriptionLabel {
     return Intl.message(
       'Description',
       name: 'propertyDescriptionLabel',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Describe your property in up to 200 characters.`
+  String get propertyDescriptionHint {
+    return Intl.message(
+      'Describe your property in up to 200 characters.',
+      name: 'propertyDescriptionHint',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Enter a property description.`
+  String get propertyDescriptionRequired {
+    return Intl.message(
+      'Enter a property description.',
+      name: 'propertyDescriptionRequired',
       desc: '',
       args: [],
     );
@@ -2921,6 +3156,16 @@ class S {
   /// `Address`
   String get addressLabel {
     return Intl.message('Address', name: 'addressLabel', desc: '', args: []);
+  }
+
+  /// `Detailed property address`
+  String get detailedPropertyAddressLabel {
+    return Intl.message(
+      'Detailed property address',
+      name: 'detailedPropertyAddressLabel',
+      desc: '',
+      args: [],
+    );
   }
 
   /// `Is the property at your current location?`
@@ -3063,11 +3308,61 @@ class S {
     );
   }
 
+  /// `Select the property's location before continuing.`
+  String get propertyLocationRequired {
+    return Intl.message(
+      'Select the property\'s location before continuing.',
+      name: 'propertyLocationRequired',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `The location coordinates are invalid.`
   String get invalidPropertyCoordinates {
     return Intl.message(
       'The location coordinates are invalid.',
       name: 'invalidPropertyCoordinates',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Property location`
+  String get propertyDetailsMapButton {
+    return Intl.message(
+      'Property location',
+      name: 'propertyDetailsMapButton',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Map location isn't available for this property.`
+  String get propertyMapLocationUnavailable {
+    return Intl.message(
+      'Map location isn\'t available for this property.',
+      name: 'propertyMapLocationUnavailable',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Host`
+  String get propertyHostSection {
+    return Intl.message(
+      'Host',
+      name: 'propertyHostSection',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Close image viewer`
+  String get closeImageViewer {
+    return Intl.message(
+      'Close image viewer',
+      name: 'closeImageViewer',
       desc: '',
       args: [],
     );
@@ -3913,6 +4208,46 @@ class S {
     );
   }
 
+  /// `Remove selected receipt`
+  String get paymentReceiptRemove {
+    return Intl.message(
+      'Remove selected receipt',
+      name: 'paymentReceiptRemove',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Payment receipt uploaded successfully`
+  String get paymentReceiptSuccessTitle {
+    return Intl.message(
+      'Payment receipt uploaded successfully',
+      name: 'paymentReceiptSuccessTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Your booking is now awaiting payment review by the administration.`
+  String get paymentReceiptAwaitingReview {
+    return Intl.message(
+      'Your booking is now awaiting payment review by the administration.',
+      name: 'paymentReceiptAwaitingReview',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Go to my bookings`
+  String get paymentReceiptOpenBookings {
+    return Intl.message(
+      'Go to my bookings',
+      name: 'paymentReceiptOpenBookings',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Select an InstaPay screenshot`
   String get paymentReceiptSelectImage {
     return Intl.message(
@@ -4178,6 +4513,16 @@ class S {
     return Intl.message(
       'Confirmed amount',
       name: 'receiptApprovalAmount',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Actual amount received`
+  String get actualAmountReceivedLabel {
+    return Intl.message(
+      'Actual amount received',
+      name: 'actualAmountReceivedLabel',
       desc: '',
       args: [],
     );

@@ -64,6 +64,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "accountWelcomeText": MessageLookupByLibrary.simpleMessage(
       "Sign in to manage your reservations, hosts, and personal profile.",
     ),
+    "actualAmountReceivedLabel": MessageLookupByLibrary.simpleMessage(
+      "Actual amount received",
+    ),
     "addPhoneNumber": MessageLookupByLibrary.simpleMessage("Add phone number"),
     "addPropertyTitle": MessageLookupByLibrary.simpleMessage("Add property"),
     "addPropertyUnauthorized": MessageLookupByLibrary.simpleMessage(
@@ -384,6 +387,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "Clear filters and search",
     ),
     "clearStatusFilter": MessageLookupByLibrary.simpleMessage("Clear filter"),
+    "closeImageViewer": MessageLookupByLibrary.simpleMessage(
+      "Close image viewer",
+    ),
     "comingSoon": MessageLookupByLibrary.simpleMessage("Coming soon"),
     "completeIdentityVerification": MessageLookupByLibrary.simpleMessage(
       "Complete identity verification",
@@ -448,6 +454,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "deletePropertyImageTitle": MessageLookupByLibrary.simpleMessage(
       "Delete property image",
+    ),
+    "detailedPropertyAddressLabel": MessageLookupByLibrary.simpleMessage(
+      "Detailed property address",
     ),
     "disputeDialogTitle": MessageLookupByLibrary.simpleMessage(
       "Report a booking problem",
@@ -518,6 +527,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "The verification code has expired. Request a new code.",
     ),
     "explore": MessageLookupByLibrary.simpleMessage("Explore"),
+    "externalPaymentDoesNotConfirm": MessageLookupByLibrary.simpleMessage(
+      "Opening InstaPay does not confirm that your payment was completed.",
+    ),
     "externalTransactionReference": MessageLookupByLibrary.simpleMessage(
       "External transaction reference",
     ),
@@ -575,11 +587,24 @@ class MessageLookup extends MessageLookupByLibrary {
       "Only Guests can request bookings",
     ),
     "guestBookingsTitle": MessageLookupByLibrary.simpleMessage("My bookings"),
+    "bookingsLoginRequiredTitle": MessageLookupByLibrary.simpleMessage(
+      "Sign in to view your bookings",
+    ),
+    "bookingsLoginRequiredDescription": MessageLookupByLibrary.simpleMessage(
+      "Sign in to view and manage your bookings.",
+    ),
+    "bookingsEmptyTitle": MessageLookupByLibrary.simpleMessage(
+      "No bookings yet",
+    ),
+    "bookingsEmptyDescription": MessageLookupByLibrary.simpleMessage(
+      "Your bookings will appear here once you make your first reservation.",
+    ),
     "guestBookingsUnauthorized": MessageLookupByLibrary.simpleMessage(
       "Guest bookings are not available for this account.",
     ),
     "guestCount": m3,
     "guestNameLabel": MessageLookupByLibrary.simpleMessage("Guest"),
+    "hostNameLabel": MessageLookupByLibrary.simpleMessage("Host"),
     "guestsLabel": MessageLookupByLibrary.simpleMessage("Guests"),
     "hidePassword": MessageLookupByLibrary.simpleMessage("Hide password"),
     "home": MessageLookupByLibrary.simpleMessage("Home"),
@@ -841,6 +866,12 @@ class MessageLookup extends MessageLookupByLibrary {
       "A property can have no more than 10 images.",
     ),
     "messages": MessageLookupByLibrary.simpleMessage("Messages"),
+    "messagesComingSoonDescription": MessageLookupByLibrary.simpleMessage(
+      "We're preparing a better way for guests and hosts to connect. Stay tuned!",
+    ),
+    "messagesComingSoonTitle": MessageLookupByLibrary.simpleMessage(
+      "Coming Soon to Egypto!",
+    ),
     "minimumImagesRequired": MessageLookupByLibrary.simpleMessage(
       "minimum 4 images",
     ),
@@ -933,6 +964,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "otpVerificationTimerExpired": MessageLookupByLibrary.simpleMessage(
       "The verification timer has ended. Request a new code to continue.",
     ),
+    "paidUploadReceipt": MessageLookupByLibrary.simpleMessage(
+      "I\'ve paid, upload receipt",
+    ),
     "password": MessageLookupByLibrary.simpleMessage("Password"),
     "passwordMismatch": MessageLookupByLibrary.simpleMessage(
       "The passwords do not match.",
@@ -948,6 +982,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "passwordValidationError": MessageLookupByLibrary.simpleMessage(
       "The password does not meet the required rules. Use at least 8 characters.",
+    ),
+    "payWithInstapay": MessageLookupByLibrary.simpleMessage(
+      "Pay with InstaPay",
     ),
     "paymentAwaitingReceipt": MessageLookupByLibrary.simpleMessage(
       "Awaiting receipt",
@@ -974,6 +1011,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "paymentInstructionsTitle": MessageLookupByLibrary.simpleMessage(
       "InstaPay payment",
     ),
+    "paymentLinkOpenError": MessageLookupByLibrary.simpleMessage(
+      "Could not open InstaPay. Please try again.",
+    ),
+    "paymentLinkUnavailable": MessageLookupByLibrary.simpleMessage(
+      "The server did not provide a valid InstaPay payment URL.",
+    ),
     "paymentManualReview": MessageLookupByLibrary.simpleMessage(
       "Manual review",
     ),
@@ -981,6 +1024,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "Receipt under review",
     ),
     "paymentReceiptAttemptsRemaining": m5,
+    "paymentReceiptAwaitingReview": MessageLookupByLibrary.simpleMessage(
+      "Your booking is now awaiting payment review by the administration.",
+    ),
     "paymentReceiptChoose": MessageLookupByLibrary.simpleMessage(
       "Choose receipt image",
     ),
@@ -1014,8 +1060,14 @@ class MessageLookup extends MessageLookupByLibrary {
     "paymentReceiptNotFoundError": MessageLookupByLibrary.simpleMessage(
       "This booking or payment receipt could not be found.",
     ),
+    "paymentReceiptOpenBookings": MessageLookupByLibrary.simpleMessage(
+      "Go to my bookings",
+    ),
     "paymentReceiptPayloadTooLargeError": MessageLookupByLibrary.simpleMessage(
       "The server could not accept an image this large. Choose a smaller image.",
+    ),
+    "paymentReceiptRemove": MessageLookupByLibrary.simpleMessage(
+      "Remove selected receipt",
     ),
     "paymentReceiptReplace": MessageLookupByLibrary.simpleMessage(
       "Replace receipt image",
@@ -1035,11 +1087,25 @@ class MessageLookup extends MessageLookupByLibrary {
     "paymentReceiptStatusRefreshError": MessageLookupByLibrary.simpleMessage(
       "The receipt was submitted, but the booking status could not be refreshed. Reopen this booking to check its status.",
     ),
+    "paymentReceiptResubmissionWindowExpired":
+        MessageLookupByLibrary.simpleMessage(
+          "The 30-minute resubmission window for this receipt has expired. Please refresh the booking and check its latest status.",
+        ),
+    "paymentReceiptRejectedResubmitMessage":
+        MessageLookupByLibrary.simpleMessage(
+          "Your payment receipt was rejected. You can upload a new receipt during the available resubmission window.",
+        ),
+    "paymentReceiptUploadReplacement": MessageLookupByLibrary.simpleMessage(
+      "Upload New Payment Receipt",
+    ),
     "paymentReceiptSubmit": MessageLookupByLibrary.simpleMessage(
       "Submit receipt",
     ),
     "paymentReceiptSubmitted": MessageLookupByLibrary.simpleMessage(
       "Receipt submitted successfully. It is waiting for Admin review.",
+    ),
+    "paymentReceiptSuccessTitle": MessageLookupByLibrary.simpleMessage(
+      "Payment receipt uploaded successfully",
     ),
     "paymentReceiptUnauthorizedError": MessageLookupByLibrary.simpleMessage(
       "Your session may have expired. Sign in again and retry.",
@@ -1061,8 +1127,14 @@ class MessageLookup extends MessageLookupByLibrary {
     "paymentRequired": MessageLookupByLibrary.simpleMessage(
       "Submit your InstaPay receipt before the payment window expires.",
     ),
+    "paymentRequiredThroughInstapay": MessageLookupByLibrary.simpleMessage(
+      "Complete the payment through InstaPay, then return here to upload your receipt.",
+    ),
     "paymentStatusLabel": MessageLookupByLibrary.simpleMessage(
       "Payment status",
+    ),
+    "paymentTimeRemaining": MessageLookupByLibrary.simpleMessage(
+      "Time remaining",
     ),
     "paymentUploadButton": MessageLookupByLibrary.simpleMessage(
       "Pay with InstaPay",
@@ -1108,7 +1180,13 @@ class MessageLookup extends MessageLookupByLibrary {
     "propertyAmenitiesNotReturned": MessageLookupByLibrary.simpleMessage(
       "Existing amenity IDs were not returned; amenities are left unchanged.",
     ),
+    "propertyBasicsSection": MessageLookupByLibrary.simpleMessage(
+      "About your property",
+    ),
     "propertyCapacity": m6,
+    "propertyCapacityAndPricingSection": MessageLookupByLibrary.simpleMessage(
+      "Capacity and price",
+    ),
     "propertyCoverUpdated": MessageLookupByLibrary.simpleMessage(
       "Cover image updated.",
     ),
@@ -1118,8 +1196,17 @@ class MessageLookup extends MessageLookupByLibrary {
     "propertyCreationIdMissing": MessageLookupByLibrary.simpleMessage(
       "The server did not return a property ID. The property will not be created again automatically.",
     ),
+    "propertyDescriptionHint": MessageLookupByLibrary.simpleMessage(
+      "Describe your property in up to 200 characters.",
+    ),
     "propertyDescriptionLabel": MessageLookupByLibrary.simpleMessage(
       "Description",
+    ),
+    "propertyDescriptionRequired": MessageLookupByLibrary.simpleMessage(
+      "Enter a property description.",
+    ),
+    "propertyDetailsMapButton": MessageLookupByLibrary.simpleMessage(
+      "Property location",
     ),
     "propertyDetailsRefreshError": MessageLookupByLibrary.simpleMessage(
       "Property details could not be refreshed.",
@@ -1133,6 +1220,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "propertyFurnishedApartment": MessageLookupByLibrary.simpleMessage(
       "Furnished apartment near services",
     ),
+    "propertyHostSection": MessageLookupByLibrary.simpleMessage("Host"),
     "propertyImageDeleted": MessageLookupByLibrary.simpleMessage(
       "Property image deleted.",
     ),
@@ -1183,8 +1271,15 @@ class MessageLookup extends MessageLookupByLibrary {
     "propertyLocationQuestion": MessageLookupByLibrary.simpleMessage(
       "Is the property at your current location?",
     ),
+    "propertyLocationRequired": MessageLookupByLibrary.simpleMessage(
+      "Select the property\'s location before continuing.",
+    ),
+    "propertyLocationSection": MessageLookupByLibrary.simpleMessage("Location"),
     "propertyMapLocationSelected": MessageLookupByLibrary.simpleMessage(
       "The property location was selected.",
+    ),
+    "propertyMapLocationUnavailable": MessageLookupByLibrary.simpleMessage(
+      "Map location isn\'t available for this property.",
     ),
     "propertyModernApartment": MessageLookupByLibrary.simpleMessage(
       "Modern apartment with a stunning view",
@@ -1201,8 +1296,14 @@ class MessageLookup extends MessageLookupByLibrary {
     "propertySubmitting": MessageLookupByLibrary.simpleMessage(
       "Submitting for review…",
     ),
+    "propertyTitleHint": MessageLookupByLibrary.simpleMessage(
+      "Choose a clear name for your property.",
+    ),
     "propertyTitleLabel": MessageLookupByLibrary.simpleMessage(
       "Property title",
+    ),
+    "propertyTitleRequired": MessageLookupByLibrary.simpleMessage(
+      "Enter a property title.",
     ),
     "propertyUpdated": MessageLookupByLibrary.simpleMessage(
       "Property details updated.",

@@ -68,13 +68,11 @@ class _AddPropertyFormState extends State<_AddPropertyForm> {
   final _guests = TextEditingController();
   final _bathrooms = TextEditingController();
   final _nightlyPrice = TextEditingController();
-  final _country = TextEditingController(text: 'Egypt');
   final _governorate = TextEditingController();
-  final _city = TextEditingController();
   final _address = TextEditingController();
-  final _latitude = TextEditingController();
-  final _longitude = TextEditingController();
   final List<XFile> _images = [];
+  double? _latitude;
+  double? _longitude;
   bool _pickingImages = false;
   bool _requestingCurrentLocation = false;
 
@@ -87,12 +85,8 @@ class _AddPropertyFormState extends State<_AddPropertyForm> {
     _guests.dispose();
     _bathrooms.dispose();
     _nightlyPrice.dispose();
-    _country.dispose();
     _governorate.dispose();
-    _city.dispose();
     _address.dispose();
-    _latitude.dispose();
-    _longitude.dispose();
     super.dispose();
   }
 
@@ -126,6 +120,15 @@ class _AddPropertyFormState extends State<_AddPropertyForm> {
   }
 
   Future<void> _submit(PropertyCreationState state) async {
+    final latitude = _latitude;
+    final longitude = _longitude;
+    if (latitude == null ||
+        longitude == null ||
+        !_isValidLatitude(latitude) ||
+        !_isValidLongitude(longitude)) {
+      _showLocationMessage(S.of(context).propertyLocationRequired);
+      return;
+    }
     if (!_formKey.currentState!.validate()) return;
     final strings = S.of(context);
     final imagePaths = _images.map((image) => image.path).toList();
@@ -147,12 +150,14 @@ class _AddPropertyFormState extends State<_AddPropertyForm> {
       bathrooms: parsePropertyIntegerInput(_bathrooms.text)!,
       nightlyPrice: _parseDecimal(_nightlyPrice.text),
       location: PropertyLocationRequest(
-        country: _country.text.trim(),
+        country: Localizations.localeOf(context).languageCode == 'ar'
+            ? 'مصر'
+            : 'Egypt',
         governorate: _governorate.text.trim(),
-        city: _city.text.trim(),
+        city: _governorate.text.trim(),
         address: _address.text.trim(),
-        latitude: _parseDecimal(_latitude.text),
-        longitude: _parseDecimal(_longitude.text),
+        latitude: latitude,
+        longitude: longitude,
       ),
       amenityIds: state.selectedAmenityIds.toList(growable: false),
     );
@@ -184,14 +189,8 @@ class _AddPropertyFormState extends State<_AddPropertyForm> {
 
   Future<void> _selectLocationOnMap() async {
     if (_requestingCurrentLocation || _isWorking(context)) return;
-    final latitude = parsePropertyDecimalInput(_latitude.text);
-    final longitude = parsePropertyDecimalInput(_longitude.text);
-    final initialLocation =
-        latitude != null &&
-            longitude != null &&
-            _isValidLatitude(latitude) &&
-            _isValidLongitude(longitude)
-        ? LocationCoordinates(latitude: latitude, longitude: longitude)
+    final initialLocation = _latitude != null && _longitude != null
+        ? LocationCoordinates(latitude: _latitude!, longitude: _longitude!)
         : null;
     final selectedLocation = await Navigator.of(context)
         .push<LocationCoordinates>(
@@ -213,8 +212,10 @@ class _AddPropertyFormState extends State<_AddPropertyForm> {
   }
 
   void _setCoordinates(LocationCoordinates coordinates) {
-    _latitude.text = coordinates.latitude.toString();
-    _longitude.text = coordinates.longitude.toString();
+    setState(() {
+      _latitude = coordinates.latitude;
+      _longitude = coordinates.longitude;
+    });
   }
 
   void _showLocationFailure(LocationFailure failure) {
@@ -286,108 +287,150 @@ class _AddPropertyFormState extends State<_AddPropertyForm> {
             child: ListView(
               padding: EdgeInsets.fromLTRB(18.w, 12.h, 18.w, 36.h),
               children: [
-                _textField(
-                  controller: _title,
-                  label: strings.propertyTitleLabel,
-                  requiredField: true,
-                ),
-                _textField(
-                  controller: _description,
-                  label: strings.propertyDescriptionLabel,
-                  requiredField: true,
-                  maxLines: 4,
-                ),
-                _countField(_beds, strings.bedsLabel, minimum: 0),
-                _countField(_rooms, strings.roomsLabel, minimum: 1),
-                _countField(_guests, strings.guestsLabel, minimum: 1),
-                _countField(_bathrooms, strings.bathroomsLabel, minimum: 0),
-                _textField(
-                  controller: _nightlyPrice,
-                  label: strings.nightlyPriceLabel,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  inputFormatters: const [
-                    _LocalizedNumericInputFormatter(decimal: true),
-                  ],
-                  validator: (value) {
-                    final price = parsePropertyDecimalInput(value);
-                    if (price == null || !price.isFinite || price <= 0) {
-                      return strings.invalidPositiveNumber;
-                    }
-                    return null;
-                  },
-                ),
-                SizedBox(height: 8.h),
-                _textField(
-                  controller: _country,
-                  label: strings.countryLabel,
-                  requiredField: true,
-                ),
-                _textField(
-                  controller: _governorate,
-                  label: strings.governorateLabel,
-                  requiredField: true,
-                ),
-                _textField(
-                  controller: _city,
-                  label: strings.cityLabel,
-                  requiredField: true,
-                ),
-                _textField(
-                  controller: _address,
-                  label: strings.addressLabel,
-                  requiredField: true,
-                  maxLines: 2,
-                ),
-                SizedBox(height: 4.h),
-                Padding(
-                  padding: EdgeInsets.only(bottom: 8.h),
-                  child: Text(
-                    strings.propertyLocationQuestion,
-                    style: theme.textTheme.titleMedium,
+                _formSection(
+                  context,
+                  title: strings.propertyBasicsSection,
+                  child: Column(
+                    children: [
+                      _textField(
+                        controller: _title,
+                        label: strings.propertyTitleLabel,
+                        helperText: strings.propertyTitleHint,
+                        validator: (value) =>
+                            value == null || value.trim().isEmpty
+                            ? strings.propertyTitleRequired
+                            : null,
+                      ),
+                      _textField(
+                        controller: _description,
+                        label: strings.propertyDescriptionLabel,
+                        helperText: strings.propertyDescriptionHint,
+                        maxLines: 4,
+                        maxLength: 200,
+                        validator: (value) =>
+                            value == null || value.trim().isEmpty
+                            ? strings.propertyDescriptionRequired
+                            : null,
+                      ),
+                    ],
                   ),
                 ),
-                OutlinedButton.icon(
-                  onPressed: busy || _requestingCurrentLocation
-                      ? null
-                      : _useCurrentLocation,
-                  icon: _requestingCurrentLocation
-                      ? SizedBox(
-                          width: 18.w,
-                          height: 18.w,
-                          child: const CircularProgressIndicator(
-                            strokeWidth: 2,
+                _formSection(
+                  context,
+                  title: strings.propertyCapacityAndPricingSection,
+                  child: Column(
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _countField(
+                              _beds,
+                              strings.bedsLabel,
+                              minimum: 0,
+                            ),
                           ),
-                        )
-                      : const Icon(Icons.my_location),
-                  label: Text(
-                    _requestingCurrentLocation
-                        ? strings.currentPropertyLocationLoading
-                        : strings.useCurrentLocationForProperty,
+                          SizedBox(width: 10.w),
+                          Expanded(
+                            child: _countField(
+                              _rooms,
+                              strings.roomsLabel,
+                              minimum: 1,
+                            ),
+                          ),
+                        ],
+                      ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _countField(
+                              _guests,
+                              strings.guestsLabel,
+                              minimum: 1,
+                            ),
+                          ),
+                          SizedBox(width: 10.w),
+                          Expanded(
+                            child: _countField(
+                              _bathrooms,
+                              strings.bathroomsLabel,
+                              minimum: 0,
+                            ),
+                          ),
+                        ],
+                      ),
+                      _textField(
+                        controller: _nightlyPrice,
+                        label: strings.nightlyPriceLabel,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        inputFormatters: const [
+                          _LocalizedNumericInputFormatter(decimal: true),
+                        ],
+                        validator: (value) {
+                          final price = parsePropertyDecimalInput(value);
+                          if (price == null || !price.isFinite || price <= 0) {
+                            return strings.invalidPositiveNumber;
+                          }
+                          return null;
+                        },
+                      ),
+                    ],
                   ),
                 ),
-                OutlinedButton.icon(
-                  onPressed: busy || _requestingCurrentLocation
-                      ? null
-                      : _selectLocationOnMap,
-                  icon: const Icon(Icons.map_outlined),
-                  label: Text(strings.choosePropertyLocationOnMap),
-                ),
-                SizedBox(height: 6.h),
-                _coordinateField(
-                  _latitude,
-                  strings.latitudeLabel,
-                  minimum: -90,
-                  maximum: 90,
-                  error: strings.invalidLatitude,
-                ),
-                _coordinateField(
-                  _longitude,
-                  strings.longitudeLabel,
-                  minimum: -180,
-                  maximum: 180,
-                  error: strings.invalidLongitude,
+                _formSection(
+                  context,
+                  title: strings.propertyLocationSection,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _textField(
+                        controller: _governorate,
+                        label: strings.governorateLabel,
+                        requiredField: true,
+                      ),
+                      _textField(
+                        controller: _address,
+                        label: strings.detailedPropertyAddressLabel,
+                        requiredField: true,
+                        maxLines: 2,
+                      ),
+                      SizedBox(height: 4.h),
+                      Padding(
+                        padding: EdgeInsets.only(bottom: 8.h),
+                        child: Text(
+                          strings.propertyLocationQuestion,
+                          style: theme.textTheme.titleMedium,
+                        ),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: busy || _requestingCurrentLocation
+                            ? null
+                            : _useCurrentLocation,
+                        icon: _requestingCurrentLocation
+                            ? SizedBox(
+                                width: 18.w,
+                                height: 18.w,
+                                child: const CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.my_location),
+                        label: Text(
+                          _requestingCurrentLocation
+                              ? strings.currentPropertyLocationLoading
+                              : strings.useCurrentLocationForProperty,
+                        ),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: busy || _requestingCurrentLocation
+                            ? null
+                            : _selectLocationOnMap,
+                        icon: const Icon(Icons.map_outlined),
+                        label: Text(strings.choosePropertyLocationOnMap),
+                      ),
+                    ],
+                  ),
                 ),
                 SizedBox(height: 14.h),
                 Text(
@@ -558,8 +601,10 @@ class _AddPropertyFormState extends State<_AddPropertyForm> {
   Widget _textField({
     required TextEditingController controller,
     required String label,
+    String? helperText,
     bool requiredField = false,
     int maxLines = 1,
+    int? maxLength,
     TextInputType? keyboardType,
     List<TextInputFormatter>? inputFormatters,
     String? Function(String?)? validator,
@@ -568,6 +613,10 @@ class _AddPropertyFormState extends State<_AddPropertyForm> {
     child: TextFormField(
       controller: controller,
       maxLines: maxLines,
+      maxLength: maxLength,
+      maxLengthEnforcement: maxLength == null
+          ? null
+          : MaxLengthEnforcement.enforced,
       keyboardType:
           keyboardType ??
           (maxLines > 1 ? TextInputType.multiline : TextInputType.text),
@@ -577,8 +626,23 @@ class _AddPropertyFormState extends State<_AddPropertyForm> {
           : TextInputAction.next,
       decoration: InputDecoration(
         labelText: label,
+        helperText: helperText,
         border: const OutlineInputBorder(),
       ),
+      buildCounter: maxLength == null
+          ? null
+          : (context, {required currentLength, required isFocused, maxLength}) {
+              return Padding(
+                padding: EdgeInsetsDirectional.only(end: 8.w, top: 4.h),
+                child: Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Text(
+                    '$currentLength/$maxLength',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
+              );
+            },
       validator:
           validator ??
           (value) => requiredField && (value == null || value.trim().isEmpty)
@@ -602,44 +666,39 @@ class _AddPropertyFormState extends State<_AddPropertyForm> {
       return null;
     },
   );
+}
 
-  Widget _coordinateField(
-    TextEditingController controller,
-    String label, {
-    required double minimum,
-    required double maximum,
-    required String error,
-  }) => _textField(
-    controller: controller,
-    label: label,
-    keyboardType: const TextInputType.numberWithOptions(
-      decimal: true,
-      signed: true,
+Widget _formSection(
+  BuildContext context, {
+  required String title,
+  required Widget child,
+}) {
+  final theme = Theme.of(context);
+  return Card(
+    margin: EdgeInsets.only(bottom: 14.h),
+    child: Padding(
+      padding: EdgeInsets.all(14.r),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            title,
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          SizedBox(height: 12.h),
+          child,
+        ],
+      ),
     ),
-    inputFormatters: const [
-      _LocalizedNumericInputFormatter(decimal: true, signed: true),
-    ],
-    validator: (value) {
-      final coordinate = parsePropertyDecimalInput(value);
-      if (coordinate == null ||
-          !coordinate.isFinite ||
-          coordinate < minimum ||
-          coordinate > maximum) {
-        return error;
-      }
-      return null;
-    },
   );
 }
 
 class _LocalizedNumericInputFormatter extends TextInputFormatter {
-  const _LocalizedNumericInputFormatter({
-    this.decimal = false,
-    this.signed = false,
-  });
+  const _LocalizedNumericInputFormatter({this.decimal = false});
 
   final bool decimal;
-  final bool signed;
 
   @override
   TextEditingValue formatEditUpdate(
@@ -647,9 +706,7 @@ class _LocalizedNumericInputFormatter extends TextInputFormatter {
     TextEditingValue newValue,
   ) {
     final normalized = _normalizePropertyNumericText(newValue.text);
-    final pattern = decimal
-        ? RegExp(signed ? r'^-?\d*(?:[.,]\d*)?$' : r'^\d*(?:[.,]\d*)?$')
-        : RegExp(r'^\d*$');
+    final pattern = decimal ? RegExp(r'^\d*(?:[.,]\d*)?$') : RegExp(r'^\d*$');
     if (!pattern.hasMatch(normalized)) return oldValue;
     return newValue.copyWith(text: normalized, composing: TextRange.empty);
   }

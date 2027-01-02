@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:egypto/core/di/dependency_injection.dart';
@@ -14,12 +15,18 @@ import 'package:egypto/features/location/data/repository/location_repository.dar
 import 'package:egypto/features/my_account/data/models/user_profile_model.dart';
 import 'package:egypto/generated/l10n.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 
 void main() {
-  tearDown(() async => getIt.reset());
+  final originalImagePicker = ImagePickerPlatform.instance;
+  tearDown(() async {
+    ImagePickerPlatform.instance = originalImagePicker;
+    await getIt.reset();
+  });
 
   test('property decimal inputs accept one decimal comma', () {
     expect(parsePropertyDecimalInput('30,1'), 30.1);
@@ -59,6 +66,34 @@ void main() {
     expect(location['longitude'], isA<double>());
   });
 
+  test(
+    'flutter_map tile layer uses its mutable identified provider headers',
+    () {
+      final provider = NetworkTileProvider();
+      expect(
+        () => TileLayer(
+          urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+          userAgentPackageName: 'org.egypto.app',
+          tileProvider: NetworkTileProvider(
+            headers: const {
+              'User-Agent': 'Egypto Flutter app (+https://api.egyptoasset.com)',
+            },
+          ),
+        ),
+        throwsUnsupportedError,
+      );
+      expect(
+        () => TileLayer(
+          urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+          userAgentPackageName: 'org.egypto.app',
+          tileProvider: provider,
+        ),
+        returnsNormally,
+      );
+      expect(provider.headers['User-Agent'], 'flutter_map (org.egypto.app)');
+    },
+  );
+
   testWidgets('Guest profile cannot access the property form', (tester) async {
     await tester.pumpWidget(_app(const AddPropertyScreen(profile: _guest)));
 
@@ -86,8 +121,8 @@ void main() {
     expect(find.text('نعم، استخدم موقعي الحالي'), findsOneWidget);
     await _scrollTo(tester, find.text('لا، سأحدد موقع العقار على الخريطة'));
     expect(find.text('لا، سأحدد موقع العقار على الخريطة'), findsOneWidget);
-    await _scrollTo(tester, find.text('خط العرض'));
-    expect(find.text('خط العرض'), findsOneWidget);
+    expect(find.text('خط العرض'), findsNothing);
+    expect(find.text('خط الطول'), findsNothing);
     await _scrollTo(tester, find.text('Wi-Fi'));
     expect(find.text('Wi-Fi'), findsOneWidget);
     expect(
@@ -116,18 +151,102 @@ void main() {
       await _keyboardType(tester, 'Nightly price'),
       const TextInputType.numberWithOptions(decimal: true),
     );
-    expect(await _keyboardType(tester, 'Country'), TextInputType.text);
     expect(await _keyboardType(tester, 'Governorate'), TextInputType.text);
-    expect(await _keyboardType(tester, 'City'), TextInputType.text);
-    expect(await _keyboardType(tester, 'Address'), TextInputType.multiline);
     expect(
-      await _keyboardType(tester, 'Latitude'),
-      const TextInputType.numberWithOptions(decimal: true, signed: true),
+      await _keyboardType(tester, 'Detailed property address'),
+      TextInputType.multiline,
     );
+    final titleField = await _fieldFinderAndScroll(tester, 'Property title');
+    await tester.enterText(titleField, List.filled(80, 'a').join());
     expect(
-      await _keyboardType(tester, 'Longitude'),
-      const TextInputType.numberWithOptions(decimal: true, signed: true),
+      (await _editable(tester, 'Property title')).controller.text,
+      hasLength(80),
     );
+    expect(find.text('Country'), findsNothing);
+    expect(find.text('City'), findsNothing);
+    expect(find.text('Latitude'), findsNothing);
+    expect(find.text('Longitude'), findsNothing);
+    expect(find.text('خط العرض'), findsNothing);
+    expect(find.text('خط الطول'), findsNothing);
+  });
+
+  testWidgets('description is capped at 200 characters with a live counter', (
+    tester,
+  ) async {
+    _registerForm();
+    await tester.pumpWidget(_app(const AddPropertyScreen(profile: _host)));
+    await tester.pumpAndSettle();
+
+    final description = await _fieldFinderAndScroll(tester, 'Description');
+    await tester.enterText(description, List.filled(205, 'x').join());
+    await tester.pump();
+
+    expect(
+      (await _editable(tester, 'Description')).controller.text,
+      hasLength(200),
+    );
+    expect(find.text('200/200'), findsOneWidget);
+  });
+
+  testWidgets('Arabic request localization mirrors governorate into city', (
+    tester,
+  ) async {
+    final repository = _registerForm(
+      locationRepository: _FakeLocationRepository(
+        result: const LocationCoordinatesResolution(
+          coordinates: LocationCoordinates(latitude: 31.27, longitude: 32.3),
+        ),
+      ),
+    );
+    ImagePickerPlatform.instance = _FakeImagePickerPlatform();
+    await tester.pumpWidget(
+      _app(const AddPropertyScreen(profile: _host), locale: const Locale('ar')),
+    );
+    await tester.pumpAndSettle();
+
+    final arabicDescription = await _fieldFinderAndScroll(tester, 'الوصف');
+    await tester.enterText(arabicDescription, List.filled(205, 'و').join());
+    await tester.pump();
+    expect((await _editable(tester, 'الوصف')).controller.text, hasLength(200));
+    expect(find.text('200/200'), findsOneWidget);
+
+    for (final (label, value) in [
+      ('عنوان العقار', 'عقار تجريبي'),
+      ('الوصف', 'وصف مناسب للعقار'),
+      ('الأسرّة', '٢'),
+      ('الغرف', '١'),
+      ('الضيوف', '٣'),
+      ('الحمامات', '١'),
+      ('السعر لليلة', '١٢٠٫٥'),
+      ('المحافظة', 'بورسعيد'),
+      ('عنوان العقار بالتفصيل', 'شارع تجريبي'),
+    ]) {
+      await tester.enterText(await _fieldFinderAndScroll(tester, label), value);
+    }
+
+    await _scrollTo(tester, find.text('نعم، استخدم موقعي الحالي'));
+    await tester.tap(find.text('نعم، استخدم موقعي الحالي'));
+    await tester.pumpAndSettle();
+    await _choosePropertyImages(tester);
+    await _scrollTo(tester, find.text('Wi-Fi'));
+    await tester.tap(find.text('Wi-Fi'));
+    await tester.pumpAndSettle();
+    _hideSnackbar(tester);
+    await _tapCreateProperty(tester, label: 'إنشاء وإرسال للمراجعة');
+
+    final request = repository.createdRequest!;
+    expect(request.location.country, 'مصر');
+    expect(request.location.governorate, 'بورسعيد');
+    expect(request.location.city, 'بورسعيد');
+    expect(request.location.address, 'شارع تجريبي');
+    expect(request.beds, 2);
+    expect(request.rooms, 1);
+    expect(request.guests, 3);
+    expect(request.bathrooms, 1);
+    expect(request.nightlyPrice, 120.5);
+    expect(request.amenityIds, ['real-wifi-id']);
+    expect(find.text('الدولة'), findsNothing);
+    expect(find.text('المدينة'), findsNothing);
   });
 
   testWidgets(
@@ -146,44 +265,61 @@ void main() {
     },
   );
 
-  testWidgets(
-    'location choice is localized and current GPS fills coordinates',
-    (tester) async {
-      final locationRepository = _FakeLocationRepository(
-        result: const LocationCoordinatesResolution(
-          coordinates: LocationCoordinates(latitude: 30.1, longitude: 31.2),
-        ),
-      );
-      _registerForm(locationRepository: locationRepository);
-      await tester.pumpWidget(_app(const AddPropertyScreen(profile: _host)));
-      await tester.pumpAndSettle();
+  testWidgets('current GPS is stored privately and survives a rebuild', (
+    tester,
+  ) async {
+    final locationRepository = _FakeLocationRepository(
+      result: const LocationCoordinatesResolution(
+        coordinates: LocationCoordinates(latitude: 30.1, longitude: 31.2),
+      ),
+    );
+    final repository = _registerForm(locationRepository: locationRepository);
+    ImagePickerPlatform.instance = _FakeImagePickerPlatform();
+    await tester.pumpWidget(_app(const AddPropertyScreen(profile: _host)));
+    await tester.pumpAndSettle();
 
-      await _scrollTo(
-        tester,
-        find.text('Is the property at your current location?'),
-      );
-      expect(find.text('Yes, use my current location'), findsOneWidget);
-      expect(
-        find.text("No, I'll select the property location on the map"),
-        findsOneWidget,
-      );
-      await tester.tap(find.text('Yes, use my current location'));
-      await tester.pumpAndSettle();
+    await _scrollTo(
+      tester,
+      find.text('Is the property at your current location?'),
+    );
+    expect(find.text('Yes, use my current location'), findsOneWidget);
+    expect(
+      find.text("No, I'll select the property location on the map"),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Yes, use my current location'));
+    await tester.pumpAndSettle();
 
-      expect(locationRepository.coordinateRequestCount, 1);
-      expect((await _editable(tester, 'Latitude')).controller.text, '30.1');
-      expect((await _editable(tester, 'Longitude')).controller.text, '31.2');
-      expect(
-        find.text('Your current location was selected for the property.'),
-        findsOneWidget,
-      );
-      await tester.enterText(
-        await _fieldFinderAndScroll(tester, 'Latitude'),
-        '32.4',
-      );
-      expect((await _editable(tester, 'Latitude')).controller.text, '32.4');
-    },
-  );
+    expect(locationRepository.coordinateRequestCount, 1);
+    expect(
+      find.text('Your current location was selected for the property.'),
+      findsOneWidget,
+    );
+    expect(find.text('Latitude'), findsNothing);
+    expect(find.text('Longitude'), findsNothing);
+    await _fillPropertyFields(tester);
+    await _choosePropertyImages(tester);
+    _hideSnackbar(tester);
+    await _scrollTo(tester, find.text('Wi-Fi'));
+    await tester.tap(find.text('Wi-Fi'));
+    await tester.pumpAndSettle();
+    await _tapCreateProperty(tester);
+
+    expect(repository.createdRequest?.location.latitude, 30.1);
+    expect(repository.createdRequest?.location.longitude, 31.2);
+    expect(repository.createdRequest?.location.latitude, isA<double>());
+    expect(repository.createdRequest?.location.longitude, isA<double>());
+    expect(repository.createdRequest?.location.country, 'Egypt');
+    expect(repository.createdRequest?.location.governorate, 'Cairo');
+    expect(repository.createdRequest?.location.city, 'Cairo');
+    expect(repository.createdRequest?.location.address, 'Test street');
+    expect(repository.createdRequest?.beds, 2);
+    expect(repository.createdRequest?.rooms, 1);
+    expect(repository.createdRequest?.guests, 3);
+    expect(repository.createdRequest?.bathrooms, 1);
+    expect(repository.createdRequest?.nightlyPrice, 120.5);
+    expect(repository.createdRequest?.amenityIds, ['real-wifi-id']);
+  });
 
   testWidgets('denied GPS permission and disabled services show clear errors', (
     tester,
@@ -248,7 +384,8 @@ void main() {
     tester,
   ) async {
     final locationRepository = _FakeLocationRepository();
-    _registerForm(locationRepository: locationRepository);
+    final repository = _registerForm(locationRepository: locationRepository);
+    ImagePickerPlatform.instance = _FakeImagePickerPlatform();
     await tester.pumpWidget(
       _app(AddPropertyScreen(profile: _host, mapBuilder: _fakeMapBuilder)),
     );
@@ -263,15 +400,17 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(locationRepository.coordinateRequestCount, 0);
-    expect(find.text('marker: none'), findsOneWidget);
+    expect(find.text('Property location pin selected'), findsNothing);
     await tester.tap(find.byKey(const ValueKey('test-map-first-point')));
     await tester.pump();
-    expect(find.text('marker: 29.5,31.1'), findsOneWidget);
+    expect(find.text('Property location pin selected'), findsOneWidget);
+    expect(find.textContaining('29.5'), findsNothing);
+    expect(find.textContaining('31.1'), findsNothing);
     await tester.tap(find.text('Confirm location'));
     await tester.pumpAndSettle();
 
-    expect((await _editable(tester, 'Latitude')).controller.text, '29.5');
-    expect((await _editable(tester, 'Longitude')).controller.text, '31.1');
+    expect(find.text('Latitude'), findsNothing);
+    expect(find.text('Longitude'), findsNothing);
 
     await _scrollTo(
       tester,
@@ -281,23 +420,85 @@ void main() {
       find.text("No, I'll select the property location on the map"),
     );
     await tester.pumpAndSettle();
-    expect(find.text('marker: 29.5,31.1'), findsOneWidget);
+    expect(find.text('Property location pin selected'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('test-map-second-point')));
     await tester.pump();
-    expect(find.text('marker: 27.2,30.8'), findsOneWidget);
     await tester.tap(find.text('Confirm location'));
     await tester.pumpAndSettle();
 
-    expect((await _editable(tester, 'Latitude')).controller.text, '27.2');
-    expect((await _editable(tester, 'Longitude')).controller.text, '30.8');
-    await tester.enterText(
-      await _fieldFinderAndScroll(tester, 'Latitude'),
-      '28.4',
-    );
-    expect((await _editable(tester, 'Latitude')).controller.text, '28.4');
+    await _fillPropertyFields(tester);
+    await _choosePropertyImages(tester);
+    _hideSnackbar(tester);
+    await _tapCreateProperty(tester);
+
+    expect(repository.createdRequest?.location.latitude, 27.2);
+    expect(repository.createdRequest?.location.longitude, 30.8);
+    expect(repository.createdRequest?.location.latitude, isA<double>());
+    expect(repository.createdRequest?.location.longitude, isA<double>());
   });
 
-  testWidgets('canceling map selection preserves previously entered values', (
+  testWidgets('canceling map selection preserves previous GPS coordinates', (
+    tester,
+  ) async {
+    final repository = _registerForm(
+      locationRepository: _FakeLocationRepository(
+        result: const LocationCoordinatesResolution(
+          coordinates: LocationCoordinates(latitude: 30.1, longitude: 31.2),
+        ),
+      ),
+    );
+    ImagePickerPlatform.instance = _FakeImagePickerPlatform();
+    await tester.pumpWidget(
+      _app(AddPropertyScreen(profile: _host, mapBuilder: _fakeMapBuilder)),
+    );
+    await tester.pumpAndSettle();
+    await _scrollTo(tester, find.text('Yes, use my current location'));
+    await tester.tap(find.text('Yes, use my current location'));
+    await tester.pumpAndSettle();
+    await _scrollTo(
+      tester,
+      find.text("No, I'll select the property location on the map"),
+    );
+    await tester.tap(
+      find.text("No, I'll select the property location on the map"),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('test-map-first-point')));
+    await tester.pump();
+    await tester.tap(find.byTooltip('Cancel location selection'));
+    await tester.pumpAndSettle();
+
+    await _fillPropertyFields(tester);
+    await _choosePropertyImages(tester);
+    _hideSnackbar(tester);
+    await _tapCreateProperty(tester);
+
+    expect(repository.createdRequest?.location.latitude, 30.1);
+    expect(repository.createdRequest?.location.longitude, 31.2);
+  });
+
+  testWidgets(
+    'missing property location prevents creation with a localized prompt',
+    (tester) async {
+      final repository = _registerForm();
+      ImagePickerPlatform.instance = _FakeImagePickerPlatform();
+      await tester.pumpWidget(_app(const AddPropertyScreen(profile: _host)));
+      await tester.pumpAndSettle();
+
+      await _fillPropertyFields(tester);
+      await _choosePropertyImages(tester);
+      _hideSnackbar(tester);
+      await _tapCreateProperty(tester);
+
+      expect(
+        find.text("Select the property's location before continuing."),
+        findsOneWidget,
+      );
+      expect(repository.createdRequest, isNull);
+    },
+  );
+
+  testWidgets('Add Property does not render coordinate input or values', (
     tester,
   ) async {
     _registerForm();
@@ -306,14 +507,12 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.enterText(
-      await _fieldFinderAndScroll(tester, 'Latitude'),
-      '30.1',
-    );
-    await tester.enterText(
-      await _fieldFinderAndScroll(tester, 'Longitude'),
-      '31.2',
-    );
+    expect(find.text('Latitude'), findsNothing);
+    expect(find.text('Longitude'), findsNothing);
+    expect(find.text('خط العرض'), findsNothing);
+    expect(find.text('خط الطول'), findsNothing);
+    expect(find.text('Property title'), findsOneWidget);
+
     await _scrollTo(
       tester,
       find.text("No, I'll select the property location on the map"),
@@ -324,11 +523,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('test-map-first-point')));
     await tester.pump();
-    await tester.tap(find.text('Cancel location selection'));
-    await tester.pumpAndSettle();
 
-    expect((await _editable(tester, 'Latitude')).controller.text, '30.1');
-    expect((await _editable(tester, 'Longitude')).controller.text, '31.2');
+    expect(find.textContaining('29.5'), findsNothing);
+    expect(find.textContaining('31.1'), findsNothing);
   });
 
   testWidgets('map tile failure is localized and blocks confirmation', (
@@ -441,41 +638,71 @@ void main() {
     );
     await tester.pumpAndSettle();
   });
-
-  testWidgets('coordinate validators enforce latitude and longitude ranges', (
-    tester,
-  ) async {
-    _registerForm();
-    await tester.pumpWidget(_app(const AddPropertyScreen(profile: _host)));
-    await tester.pumpAndSettle();
-
-    final latitudeValidator = (await _field(tester, 'Latitude')).validator!;
-    expect(latitudeValidator('90'), isNull);
-    expect(latitudeValidator('-90'), isNull);
-    expect(latitudeValidator('90.1'), 'Latitude must be between -90 and 90.');
-
-    final longitudeValidator = (await _field(tester, 'Longitude')).validator!;
-    expect(longitudeValidator('180'), isNull);
-    expect(longitudeValidator('-180'), isNull);
-    expect(
-      longitudeValidator('-180.1'),
-      'Longitude must be between -180 and 180.',
-    );
-  });
 }
 
-void _registerForm({LocationRepository? locationRepository}) {
+_AmenitiesRepo _registerForm({LocationRepository? locationRepository}) {
+  final repository = _AmenitiesRepo();
   getIt.registerFactory<PropertyCreationCubit>(
-    () => PropertyCreationCubit(_AmenitiesRepo()),
+    () => PropertyCreationCubit(repository),
   );
   if (locationRepository != null) {
     getIt.registerSingleton<LocationRepository>(locationRepository);
   }
+  return repository;
 }
 
-Future<TextFormField> _field(WidgetTester tester, String label) async {
-  final finder = await _fieldFinderAndScroll(tester, label);
-  return tester.widget<TextFormField>(finder);
+Future<void> _fillPropertyFields(WidgetTester tester) async {
+  const values = {
+    'Property title': 'Test property',
+    'Description': 'Property description',
+    'Beds': '2',
+    'Rooms': '1',
+    'Guests': '3',
+    'Bathrooms': '1',
+    'Nightly price': '120.5',
+    'Governorate': 'Cairo',
+    'Detailed property address': 'Test street',
+  };
+  for (final entry in values.entries) {
+    await tester.enterText(
+      await _fieldFinderAndScroll(tester, entry.key),
+      entry.value,
+    );
+  }
+}
+
+Future<void> _choosePropertyImages(WidgetTester tester) async {
+  FocusManager.instance.primaryFocus?.unfocus();
+  await tester.pumpAndSettle();
+  final pickerButton = find.ancestor(
+    of: find.byIcon(Icons.add_photo_alternate_outlined),
+    matching: find.byType(OutlinedButton),
+  );
+  await _scrollTo(tester, pickerButton);
+  await tester.tap(pickerButton);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _tapCreateProperty(
+  WidgetTester tester, {
+  String label = 'Create and submit for review',
+}) async {
+  FocusManager.instance.primaryFocus?.unfocus();
+  _hideSnackbar(tester);
+  await tester.pumpAndSettle();
+  final button = find.ancestor(
+    of: find.text(label),
+    matching: find.byType(FilledButton),
+  );
+  await _scrollTo(tester, button);
+  await tester.tap(button);
+  await tester.pumpAndSettle();
+}
+
+void _hideSnackbar(WidgetTester tester) {
+  tester
+      .state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger))
+      .clearSnackBars();
 }
 
 Future<EditableText> _editable(WidgetTester tester, String label) async {
@@ -516,6 +743,7 @@ Future<void> _scrollTo(WidgetTester tester, Finder finder) async {
   }
   expect(finder, findsWidgets);
   await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
 }
 
 Widget _fakeMapBuilder({
@@ -588,12 +816,8 @@ class _FakeMapState extends State<_FakeMap> {
     child: Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Text(
-          widget.selectedLocation == null
-              ? 'marker: none'
-              : 'marker: ${widget.selectedLocation!.latitude},'
-                    '${widget.selectedLocation!.longitude}',
-        ),
+        if (widget.selectedLocation != null)
+          const Text('Property location pin selected'),
         TextButton(
           key: const ValueKey('test-map-first-point'),
           onPressed: () => widget.onMapTap(
@@ -649,6 +873,18 @@ class _FakeLocationRepository implements LocationRepository {
   Future<bool> openLocationSettings() async => true;
 }
 
+class _FakeImagePickerPlatform extends ImagePickerPlatform {
+  @override
+  Future<List<XFile>> getMultiImageWithOptions({
+    MultiImagePickerOptions options = const MultiImagePickerOptions(),
+  }) async => [
+    XFile('${Directory.current.path}\\assets\\images\\onBoarding1.png'),
+    XFile('${Directory.current.path}\\assets\\images\\onBoarding2.png'),
+    XFile('${Directory.current.path}\\assets\\images\\onBoarding3.png'),
+    XFile('${Directory.current.path}\\assets\\images\\register_image.png'),
+  ];
+}
+
 Widget _app(
   Widget home, {
   Locale locale = const Locale('en'),
@@ -685,6 +921,8 @@ const _host = UserProfileModel(
 class _AmenitiesRepo extends HostPropertiesRepo {
   _AmenitiesRepo() : super(ApiService(Dio()));
 
+  CreatePropertyRequest? createdRequest;
+
   @override
   Future<List<Amenity>> getAmenities() async => const [
     Amenity(id: 'real-wifi-id', name: 'Wi-Fi'),
@@ -704,5 +942,25 @@ class _AmenitiesRepo extends HostPropertiesRepo {
   );
 
   @override
-  Future<String> createProperty(CreatePropertyRequest request) async => '';
+  Future<String> createProperty(CreatePropertyRequest request) async {
+    createdRequest = request;
+    return 'property-id';
+  }
+
+  @override
+  Future<void> uploadPropertyImages(
+    String propertyId,
+    List<String> paths, {
+    Set<String> alreadyUploadedPaths = const {},
+    void Function(String)? onImageUploaded,
+    void Function(PropertyImageMetadata)? onImageMetadataReceived,
+    ProgressCallback? onSendProgress,
+  }) async {
+    for (final path in paths) {
+      onImageUploaded?.call(path);
+    }
+  }
+
+  @override
+  Future<String?> submitProperty(String propertyId) async => 'Published';
 }

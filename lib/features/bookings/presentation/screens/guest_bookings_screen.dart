@@ -1,6 +1,8 @@
 import 'package:egypto/core/di/dependency_injection.dart';
 import 'package:egypto/core/theming/app_colors.dart';
 import 'package:egypto/core/widgets/egypto_loading.dart';
+import 'package:egypto/features/auth/login/persentation/cubit/login_cubit.dart';
+import 'package:egypto/features/auth/login/persentation/login_screen.dart';
 import 'package:egypto/features/bookings/data/models/booking_models.dart';
 import 'package:egypto/features/bookings/presentation/booking_status_label.dart';
 import 'package:egypto/features/bookings/presentation/booking_error_localizer.dart';
@@ -9,6 +11,7 @@ import 'package:egypto/features/bookings/presentation/payment_status_label.dart'
 import 'package:egypto/features/bookings/presentation/screens/payment_receipt_screen.dart';
 import 'package:egypto/features/bookings/presentation/widgets/booking_cover_image.dart';
 import 'package:egypto/features/my_account/data/models/user_profile_model.dart';
+import 'package:egypto/features/my_account/presentation/cubit/my_account_cubit.dart';
 import 'package:egypto/generated/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -16,15 +19,40 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:intl/intl.dart' as intl;
 
 class GuestBookingsScreen extends StatelessWidget {
-  const GuestBookingsScreen({super.key, required this.profile});
+  const GuestBookingsScreen({super.key, this.profile, this.onProfileChanged});
 
-  final UserProfileModel profile;
+  final UserProfileModel? profile;
+  final ValueChanged<UserProfileModel?>? onProfileChanged;
 
   @override
-  Widget build(BuildContext context) => BlocProvider(
-    create: (_) => getIt<GuestBookingsCubit>()..loadFirstPage(),
-    child: _GuestBookingsView(profile: profile),
-  );
+  Widget build(BuildContext context) {
+    final currentProfile = profile;
+    if (currentProfile == null) {
+      return _GuestBookingsLoginRequired(onLogin: () => _openLogin(context));
+    }
+    return BlocProvider(
+      create: (_) => getIt<GuestBookingsCubit>()..loadFirstPage(),
+      child: _GuestBookingsView(profile: currentProfile),
+    );
+  }
+
+  Future<void> _openLogin(BuildContext context) async {
+    final loggedIn = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => BlocProvider(
+          create: (_) => getIt<LoginCubit>(),
+          child: const LoginScreen(),
+        ),
+      ),
+    );
+    if (!context.mounted || loggedIn != true) return;
+    final accountCubit = getIt<MyAccountCubit>();
+    await accountCubit.loadProfile(forceSessionRestore: true);
+    final state = accountCubit.state;
+    if (state is MyAccountLoaded) {
+      onProfileChanged?.call(state.profile);
+    }
+  }
 }
 
 class _GuestBookingsView extends StatelessWidget {
@@ -59,7 +87,7 @@ class _GuestBookingsView extends StatelessWidget {
               :final loadMoreError,
             ) =>
               page.items.isEmpty
-                  ? Center(child: Text(strings.noGuestBookings))
+                  ? _GuestBookingsEmptyState()
                   : EgyptoRefreshIndicator(
                       onRefresh: () =>
                           context.read<GuestBookingsCubit>().loadFirstPage(),
@@ -78,14 +106,7 @@ class _GuestBookingsView extends StatelessWidget {
                             final booking = page.items[index];
                             return _GuestBookingCard(
                               booking: booking,
-                              onTap: () => Navigator.of(context).push<void>(
-                                MaterialPageRoute<void>(
-                                  builder: (_) => BookingDetailScreen(
-                                    bookingId: booking.id,
-                                    profile: profile,
-                                  ),
-                                ),
-                              ),
+                              profile: profile,
                             );
                           }
                           if (loadMoreError != null) {
@@ -124,22 +145,80 @@ class _GuestBookingsView extends StatelessWidget {
   }
 }
 
+class _GuestBookingsEmptyState extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final strings = S.of(context);
+    final theme = Theme.of(context);
+    return Center(
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(24.w, 24.h, 24.w, 110.h),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 460),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.hotel_outlined,
+                size: 82.sp,
+                color: theme.colorScheme.primary,
+              ),
+              SizedBox(height: 22.h),
+              Text(
+                strings.bookingsEmptyTitle,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              SizedBox(height: 10.h),
+              Text(
+                strings.bookingsEmptyDescription,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  height: 1.5,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _GuestBookingCard extends StatelessWidget {
-  const _GuestBookingCard({required this.booking, required this.onTap});
+  const _GuestBookingCard({required this.booking, required this.profile});
 
   final BookingDetails booking;
-  final VoidCallback onTap;
+  final UserProfileModel profile;
 
   @override
   Widget build(BuildContext context) {
     final strings = S.of(context);
     final theme = Theme.of(context);
+    final canUploadReceipt = isPaymentReceiptUploadEligible(booking);
+    final openReceiptScreen = canUploadReceipt
+        ? () => Navigator.of(context).push<void>(
+            MaterialPageRoute<void>(
+              builder: (_) => BlocProvider(
+                create: (_) =>
+                    getIt<BookingDetailsCubit>()
+                      ..load(booking.id, fallbackBooking: booking),
+                child: PaymentReceiptScreen(booking: booking, profile: profile),
+              ),
+            ),
+          )
+        : null;
     return Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: onTap,
+        onTap: openReceiptScreen,
+        splashColor: theme.colorScheme.primary.withValues(alpha: 0.08),
+        highlightColor: theme.colorScheme.primary.withValues(alpha: 0.04),
         child: Padding(
-          padding: EdgeInsets.all(15.r),
+          padding: EdgeInsets.all(18.r),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -162,7 +241,7 @@ class _GuestBookingCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         color: theme.colorScheme.onSurface,
-                        fontSize: 16.sp,
+                        fontSize: 19.sp,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -173,16 +252,22 @@ class _GuestBookingCard extends StatelessWidget {
               SizedBox(height: 10.h),
               Text(
                 '${strings.checkInDate}: ${_date(context, booking.checkInDate)}',
+                style: TextStyle(fontSize: 14.sp, fontWeight: FontWeight.w600),
               ),
               SizedBox(height: 4.h),
               Text(
                 '${strings.checkOutDate}: ${_date(context, booking.checkOutDate)}',
+                style: TextStyle(fontSize: 14.sp, fontWeight: FontWeight.w600),
               ),
               if (booking.financialSnapshot.grossAmount != null) ...[
                 SizedBox(height: 8.h),
                 Text(
                   '${strings.grossAmountLabel}: ${_money(context, booking.financialSnapshot.grossAmount!)} ${strings.egp}',
-                  style: TextStyle(fontWeight: FontWeight.w600),
+                  style: TextStyle(
+                    color: AppColors.darkGlow,
+                    fontSize: 17.sp,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ],
               if (booking.createdAt != null) ...[
@@ -195,13 +280,80 @@ class _GuestBookingCard extends StatelessWidget {
                   ),
                 ),
               ],
-              Align(
-                alignment: AlignmentDirectional.centerEnd,
-                child: Icon(
-                  Icons.chevron_right_rounded,
-                  color: theme.colorScheme.onSurfaceVariant,
+              if (canUploadReceipt && !_isRejectedPayment(booking)) ...[
+                SizedBox(height: 12.h),
+                Row(
+                  children: [
+                    Icon(
+                      Icons.receipt_long_rounded,
+                      size: 18.sp,
+                      color: theme.colorScheme.primary,
+                    ),
+                    SizedBox(width: 6.w),
+                    Expanded(
+                      child: Text(
+                        strings.paidUploadReceipt,
+                        style: TextStyle(
+                          color: theme.colorScheme.primary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      color: theme.colorScheme.primary,
+                    ),
+                  ],
                 ),
-              ),
+              ],
+              if (_isRejectedPayment(booking) && canUploadReceipt) ...[
+                SizedBox(height: 14.h),
+                Container(
+                  width: double.infinity,
+                  padding: EdgeInsets.all(12.r),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.errorContainer,
+                    borderRadius: BorderRadius.circular(12.r),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        strings.paymentRejected,
+                        style: TextStyle(
+                          color: theme.colorScheme.onErrorContainer,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      SizedBox(height: 6.h),
+                      Text(
+                        strings.paymentReceiptRejectedResubmitMessage,
+                        style: TextStyle(
+                          color: theme.colorScheme.onErrorContainer,
+                          height: 1.45,
+                        ),
+                      ),
+                      if (booking.paymentRejectionReason?.trim().isNotEmpty ==
+                          true) ...[
+                        SizedBox(height: 8.h),
+                        Text(
+                          '${strings.bookingPaymentRejectionReason}: ${booking.paymentRejectionReason!.trim()}',
+                          style: TextStyle(
+                            color: theme.colorScheme.onErrorContainer,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                      SizedBox(height: 12.h),
+                      FilledButton.icon(
+                        onPressed: openReceiptScreen,
+                        icon: const Icon(Icons.receipt_long_rounded),
+                        label: Text(strings.paymentReceiptUploadReplacement),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -209,6 +361,10 @@ class _GuestBookingCard extends StatelessWidget {
     );
   }
 }
+
+bool _isRejectedPayment(BookingDetails booking) =>
+    booking.paymentReceiptStatus?.trim().toLowerCase() == 'rejected' ||
+    booking.paymentRejectionReason?.trim().isNotEmpty == true;
 
 class BookingDetailScreen extends StatelessWidget {
   const BookingDetailScreen({
@@ -247,6 +403,7 @@ class BookingDetailScreen extends StatelessWidget {
                   ) =>
                     _BookingDetailContent(
                       booking: booking,
+                      profile: profile,
                       disputeSubmitting: disputeSubmitting,
                       disputeSubmitted: disputeSubmitted,
                       disputeError: disputeError,
@@ -261,12 +418,14 @@ class BookingDetailScreen extends StatelessWidget {
 class _BookingDetailContent extends StatelessWidget {
   const _BookingDetailContent({
     required this.booking,
+    required this.profile,
     required this.disputeSubmitting,
     required this.disputeSubmitted,
     required this.disputeError,
   });
 
   final BookingDetails booking;
+  final UserProfileModel profile;
   final bool disputeSubmitting;
   final bool disputeSubmitted;
   final Object? disputeError;
@@ -416,7 +575,10 @@ class _BookingDetailContent extends StatelessWidget {
               MaterialPageRoute<void>(
                 builder: (_) => BlocProvider.value(
                   value: context.read<BookingDetailsCubit>(),
-                  child: PaymentReceiptScreen(booking: booking),
+                  child: PaymentReceiptScreen(
+                    booking: booking,
+                    profile: profile,
+                  ),
                 ),
               ),
             ),
@@ -433,9 +595,7 @@ class _BookingDetailContent extends StatelessWidget {
         else if (booking.status?.trim().toLowerCase() == 'awaitingpayment' &&
             !isPaymentReceiptUploadEligible(booking))
           Text(
-            booking.receiptAttempts != null && booking.receiptAttempts! >= 2
-                ? S.of(context).paymentReceiptAttemptsRemaining(0)
-                : S.of(context).paymentReceiptNotEligibleError,
+            S.of(context).paymentReceiptNotEligibleError,
             textAlign: TextAlign.center,
           ),
         SizedBox(height: 10.h),
@@ -466,6 +626,64 @@ class _BookingDetailContent extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+class _GuestBookingsLoginRequired extends StatelessWidget {
+  const _GuestBookingsLoginRequired({required this.onLogin});
+
+  final VoidCallback onLogin;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = S.of(context);
+    final theme = Theme.of(context);
+    return Scaffold(
+      appBar: AppBar(title: Text(strings.guestBookingsTitle)),
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(24.w, 24.h, 24.w, 110.h),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 460),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.event_note_outlined,
+                    size: 82.sp,
+                    color: theme.colorScheme.primary,
+                  ),
+                  SizedBox(height: 22.h),
+                  Text(
+                    strings.bookingsLoginRequiredTitle,
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  SizedBox(height: 10.h),
+                  Text(
+                    strings.bookingsLoginRequiredDescription,
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      height: 1.5,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  SizedBox(height: 24.h),
+                  FilledButton.icon(
+                    onPressed: onLogin,
+                    icon: const Icon(Icons.login_rounded),
+                    label: Text(strings.login),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

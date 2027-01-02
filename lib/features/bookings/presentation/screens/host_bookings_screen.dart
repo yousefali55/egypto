@@ -1,6 +1,8 @@
 import 'package:egypto/core/di/dependency_injection.dart';
 import 'package:egypto/core/theming/app_colors.dart';
 import 'package:egypto/core/widgets/egypto_loading.dart';
+import 'package:egypto/features/auth/login/persentation/cubit/login_cubit.dart';
+import 'package:egypto/features/auth/login/persentation/login_screen.dart';
 import 'package:egypto/features/bookings/data/models/booking_models.dart';
 import 'package:egypto/features/bookings/presentation/booking_status_label.dart';
 import 'package:egypto/features/bookings/presentation/booking_error_localizer.dart';
@@ -8,6 +10,7 @@ import 'package:egypto/features/bookings/presentation/cubit/host_bookings_cubit.
 import 'package:egypto/features/bookings/presentation/payment_status_label.dart';
 import 'package:egypto/features/bookings/presentation/widgets/booking_cover_image.dart';
 import 'package:egypto/features/my_account/data/models/user_profile_model.dart';
+import 'package:egypto/features/my_account/presentation/cubit/my_account_cubit.dart';
 import 'package:egypto/generated/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -15,13 +18,27 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:intl/intl.dart' as intl;
 
 class HostBookingsScreen extends StatelessWidget {
-  const HostBookingsScreen({super.key, required this.profile});
+  const HostBookingsScreen({super.key, this.profile, this.onProfileChanged});
 
-  final UserProfileModel profile;
+  final UserProfileModel? profile;
+  final ValueChanged<UserProfileModel?>? onProfileChanged;
 
   @override
   Widget build(BuildContext context) {
-    if (!profile.isHost || profile.isAdmin) {
+    final currentProfile = profile;
+    if (currentProfile == null) {
+      return Scaffold(
+        appBar: AppBar(title: Text(S.of(context).hostBookingsTitle)),
+        body: _HostBookingsLoginRequired(onLogin: () => _openLogin(context)),
+      );
+    }
+    if (currentProfile.isAdmin) {
+      return Scaffold(
+        appBar: AppBar(title: Text(S.of(context).hostBookingsTitle)),
+        body: Center(child: Text(S.of(context).hostBookingsUnauthorized)),
+      );
+    }
+    if (!currentProfile.isHost) {
       return Scaffold(
         appBar: AppBar(title: Text(S.of(context).hostBookingsTitle)),
         body: Center(child: Text(S.of(context).hostBookingsUnauthorized)),
@@ -30,6 +47,79 @@ class HostBookingsScreen extends StatelessWidget {
     return BlocProvider(
       create: (_) => getIt<HostBookingsCubit>()..loadFirstPage(),
       child: const _HostBookingsView(),
+    );
+  }
+
+  Future<void> _openLogin(BuildContext context) async {
+    final loggedIn = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => BlocProvider(
+          create: (_) => getIt<LoginCubit>(),
+          child: const LoginScreen(),
+        ),
+      ),
+    );
+    if (!context.mounted || loggedIn != true) return;
+    final accountCubit = getIt<MyAccountCubit>();
+    await accountCubit.loadProfile(forceSessionRestore: true);
+    final state = accountCubit.state;
+    if (state is MyAccountLoaded) {
+      onProfileChanged?.call(state.profile);
+    }
+  }
+}
+
+class _HostBookingsLoginRequired extends StatelessWidget {
+  const _HostBookingsLoginRequired({required this.onLogin});
+
+  final VoidCallback onLogin;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = S.of(context);
+    final theme = Theme.of(context);
+    return SafeArea(
+      child: Center(
+        child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(24.w, 24.h, 24.w, 110.h),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.event_note_outlined,
+                  size: 82.sp,
+                  color: theme.colorScheme.primary,
+                ),
+                SizedBox(height: 22.h),
+                Text(
+                  strings.bookingsLoginRequiredTitle,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                SizedBox(height: 10.h),
+                Text(
+                  strings.bookingsLoginRequiredDescription,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    height: 1.5,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                SizedBox(height: 24.h),
+                FilledButton.icon(
+                  onPressed: onLogin,
+                  icon: const Icon(Icons.login_rounded),
+                  label: Text(strings.login),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -149,7 +239,6 @@ class _HostBookingsViewState extends State<_HostBookingsView> {
                     :final isLoadingMore,
                     :final loadMoreError,
                     :final actingBookingId,
-                    :final statusFilter,
                   ) =>
                     page.items.isEmpty
                         ? EgyptoRefreshIndicator(
@@ -162,12 +251,44 @@ class _HostBookingsViewState extends State<_HostBookingsView> {
                                 SizedBox(height: 130.h),
                                 Center(
                                   child: loadMoreError == null
-                                      ? Text(
-                                          statusFilter == null
-                                              ? S.of(context).noHostBookings
-                                              : S
-                                                    .of(context)
-                                                    .noHostBookingsForFilter,
+                                      ? Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              Icons.event_note_outlined,
+                                              size: 82.sp,
+                                              color: Theme.of(context)
+                                                  .colorScheme
+                                                  .primary,
+                                            ),
+                                            SizedBox(height: 22.h),
+                                            Text(
+                                              S.of(context).bookingsEmptyTitle,
+                                              textAlign: TextAlign.center,
+                                              style: Theme.of(context)
+                                                  .textTheme
+                                                  .headlineSmall
+                                                  ?.copyWith(
+                                                    fontWeight: FontWeight.w800,
+                                                  ),
+                                            ),
+                                            SizedBox(height: 10.h),
+                                            Text(
+                                              S
+                                                  .of(context)
+                                                  .bookingsEmptyDescription,
+                                              textAlign: TextAlign.center,
+                                              style: Theme.of(context)
+                                                  .textTheme
+                                                  .bodyLarge
+                                                  ?.copyWith(
+                                                    height: 1.5,
+                                                    color: Theme.of(context)
+                                                        .colorScheme
+                                                        .onSurfaceVariant,
+                                                  ),
+                                            ),
+                                          ],
                                         )
                                       : Column(
                                           children: [
